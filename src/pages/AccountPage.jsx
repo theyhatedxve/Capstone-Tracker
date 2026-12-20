@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
+import { AppFooter, DEVELOPER } from '../components/AppFooter.jsx'
 import { Button } from '../components/Button.jsx'
 import { InputField } from '../components/InputField.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
@@ -255,7 +256,28 @@ export function AccountPage() {
                 Sign out
               </Button>
             </section>
+            <section className="panel panel-padded" aria-label="About Capstone Tracker">
+              <h2 className="panel-title">About</h2>
+              <p className="panel-description">
+                Capstone Tracker is a private workspace for student capstone teams to coordinate
+                tasks, progress updates, and verified GitHub activity.
+              </p>
+              <div className="about-developer-row">
+                <p className="field-helper">
+                  Developed by <strong>{DEVELOPER.name}</strong>
+                </p>
+                <a
+                  href={DEVELOPER.githubUrl}
+                  className="btn btn-secondary"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  GitHub ({DEVELOPER.githubHandle})
+                </a>
+              </div>
+            </section>
           </div>
+          <AppFooter />
         </div>
       </main>
     </div>

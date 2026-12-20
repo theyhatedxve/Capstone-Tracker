@@ -11,6 +11,7 @@ import './styles/phase2.css'
 import './styles/phase3.css'
 import './styles/motion.css'
 import './styles/authMotion.css'
+import './styles/skeleton.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
 import { GitHubInstallGuide } from '../components/GitHubInstallGuide.jsx'
+import { SkeletonGitHub } from '../components/LoadingSkeleton.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
@@ -175,7 +176,7 @@ export function GitHubPage({ workspaceId }) {
       {feedback ? <NoticeBanner tone={feedback.tone}>{feedback.text}</NoticeBanner> : null}
 
       {loading ? (
-        <p className="panel-description">Loading GitHub activity...</p>
+        <SkeletonGitHub />
       ) : status === 'not_connected' ? (
         <div className={isLeader ? 'github-grid' : undefined}>
           <section className="panel panel-padded">

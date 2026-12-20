@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
+import { SkeletonListRows } from '../components/LoadingSkeleton.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
@@ -124,7 +125,7 @@ export function MembersPage({ workspaceId }) {
             <span className="panel-meta tabular-nums">{members.length} active {members.length === 1 ? 'member' : 'members'}</span>
           </div>
           {loading ? (
-            <div className="list-row"><p className="panel-description">Loading roster...</p></div>
+            <SkeletonListRows count={3} showAvatar label="Loading roster..." />
           ) : members.length === 0 ? (
             <div className="list-row"><p className="panel-description">No members found.</p></div>
           ) : (

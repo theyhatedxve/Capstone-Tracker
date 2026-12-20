@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
+import { AppFooter } from '../components/AppFooter.jsx'
 import { Button } from '../components/Button.jsx'
+import { SkeletonListRows } from '../components/LoadingSkeleton.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { TopBar } from '../components/TopBar.jsx'
@@ -34,6 +36,7 @@ const PREVIEW_WORKSPACES = [
 export function WorkspacesPage() {
   const { accessToken, user, displayName, navigate } = useSession()
   const [workspaces, setWorkspaces] = useState(isSupabaseConfigured ? [] : PREVIEW_WORKSPACES)
+  const [loading, setLoading] = useState(isSupabaseConfigured)
   const [joinCode, setJoinCode] = useState('')
   const [workspaceName, setWorkspaceName] = useState('')
   const [feedback, setFeedback] = useState(null)
@@ -62,6 +65,9 @@ export function WorkspacesPage() {
       })
       .catch((error) => {
         if (active) setFeedback({ tone: 'error', text: error.message })
+      })
+      .finally(() => {
+        if (active) setLoading(false)
       })
     return () => {
       active = false
@@ -172,7 +178,9 @@ export function WorkspacesPage() {
           ) : null}
 
           <section className="panel" aria-label="Your workspaces">
-            {workspaces.length === 0 ? (
+            {loading ? (
+              <SkeletonListRows count={2} showAction label="Loading workspaces..." />
+            ) : workspaces.length === 0 ? (
               <div className="panel-padded">
                 <p className="panel-description">
                   No workspaces yet. Create a workspace or enter an invite code below.
@@ -266,6 +274,7 @@ export function WorkspacesPage() {
               </div>
             </form>
           </div>
+          <AppFooter />
         </div>
       </main>
     </div>
