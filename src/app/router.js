@@ -15,6 +15,24 @@ export function getRecoveryTokenFromHash() {
   return params.get('access_token') || ''
 }
 
+export function getAuthErrorFromHash() {
+  const hash = window.location.hash || ''
+  const params = new URLSearchParams(hash.replace(/^#/, ''))
+  const code = params.get('error_code') || params.get('error') || ''
+  const description = params.get('error_description') || ''
+  if (!code && !description) return ''
+  if (code === 'otp_expired') {
+    return 'Email link is invalid or has expired. Request a new password reset link below.'
+  }
+  return description.replace(/\+/g, ' ') || 'The email link could not be verified. Request a new one below.'
+}
+
+export function hasAuthRecoveryHash() {
+  const hash = window.location.hash || ''
+  const params = new URLSearchParams(hash.replace(/^#/, ''))
+  return params.get('type') === 'recovery' || params.has('error_code') || params.has('error')
+}
+
 export function navigateTo(path, { replace = false } = {}) {
   if (replace) {
     window.history.replaceState({}, '', path)

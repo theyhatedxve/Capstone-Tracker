@@ -1,4 +1,4 @@
-import { parseWorkspaceRoute } from './app/router.js'
+import { hasAuthRecoveryHash, parseWorkspaceRoute } from './app/router.js'
 import { SessionProvider } from './app/session.jsx'
 import { useSession } from './app/useSession.js'
 import { AccountPage } from './pages/AccountPage.jsx'
@@ -21,7 +21,7 @@ function AppRoutes() {
   if (pathname === '/sign-in') return <SignInPage />
   if (pathname === '/sign-up') return <SignUpPage />
   if (pathname === '/sign-up/verify') return <VerificationSentPage />
-  if (pathname === '/auth/reset') return <ResetPasswordPage />
+  if (pathname === '/auth/reset' || hasAuthRecoveryHash()) return <ResetPasswordPage />
   if (pathname === '/auth/confirm') return <AuthConfirmPage />
   if (pathname === '/join') return <JoinPage />
   if (pathname === '/account') return isAuthenticated ? <AccountPage /> : <SignInPage />
