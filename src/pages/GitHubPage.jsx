@@ -12,6 +12,31 @@ import {
 import { isSupabaseConfigured } from '../data/supabase.js'
 import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
 
+const STATUS_MESSAGES = {
+  connected: { tone: 'success', text: 'Repository connected! First sync is pending.' },
+  repo_unavailable: {
+    tone: 'error',
+    text: 'Could not access that repository. Check the exact owner/repository name and make sure the GitHub App is installed on it.',
+  },
+  admin_required: {
+    tone: 'error',
+    text: 'Repository admin permissions are required to connect a repository.',
+  },
+  denied: {
+    tone: 'error',
+    text: 'Only the workspace leader can connect a repository.',
+  },
+  error: {
+    tone: 'error',
+    text: 'Could not save the repository connection. Please try again.',
+  },
+}
+
+function readInitialStatusNotice() {
+  const code = new URLSearchParams(window.location.search).get('status')
+  return code && STATUS_MESSAGES[code] ? STATUS_MESSAGES[code] : null
+}
+
 export function GitHubPage({ workspaceId }) {
   const { user, accessToken, displayName, navigate } = useSession()
   const [workspace, setWorkspace] = useState(null)
@@ -27,7 +52,7 @@ export function GitHubPage({ workspaceId }) {
   const [memberFilter, setMemberFilter] = useState('')
   const [repoInput, setRepoInput] = useState('')
   const [loading, setLoading] = useState(isSupabaseConfigured)
-  const [feedback, setFeedback] = useState(null)
+  const [feedback, setFeedback] = useState(() => readInitialStatusNotice())
   const [busy, setBusy] = useState(false)
 
   async function refresh(selectedMemberId = memberFilter) {
@@ -152,7 +177,7 @@ export function GitHubPage({ workspaceId }) {
         <p className="panel-description">Loading GitHub activity...</p>
       ) : status === 'not_connected' ? (
         <section className="panel panel-padded" style={{ maxWidth: 460 }}>
-          <StatusBadge tone="todo">Not connected</StatusBadge>
+          <div><StatusBadge tone="todo">Not connected</StatusBadge></div>
           <h2 className="panel-title">Connect a GitHub repository</h2>
           <p className="panel-description">
             Connect one repository per workspace to view attributed commits and pull requests
