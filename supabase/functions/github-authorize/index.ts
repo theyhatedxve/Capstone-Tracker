@@ -26,7 +26,7 @@ function json(status: number, body: unknown) {
   })
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
   if (!SUPABASE_URL || !SERVICE_KEY || !GITHUB_CLIENT_ID) {

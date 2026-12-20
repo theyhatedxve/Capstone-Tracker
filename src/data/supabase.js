@@ -66,8 +66,9 @@ export async function supabaseRequest(path, { method = 'GET', body, token } = {}
       payload?.error_description ||
       payload?.msg ||
       payload?.message ||
-      'The request could not be completed.'
-    const code = payload?.error_code || payload?.code || 'request_failed'
+      (typeof payload?.error === 'string' ? payload.error : null) ||
+      `The request could not be completed (HTTP ${response.status}).`
+    const code = payload?.error_code || payload?.code || (typeof payload?.error === 'string' ? payload.error : 'request_failed')
     throw new ApiError(message, { status: response.status, code })
   }
 

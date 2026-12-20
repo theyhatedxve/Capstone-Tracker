@@ -13,7 +13,7 @@ function json(status: number, body: unknown) {
   })
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return json(405, { error: 'method_not_allowed' })
   if (!SYNC_SECRET) return json(503, { error: 'sync_secret_not_configured' })
 

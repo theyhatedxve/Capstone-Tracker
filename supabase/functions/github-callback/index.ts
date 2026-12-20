@@ -18,7 +18,7 @@ function redirect(path: string) {
   return Response.redirect(`${APP_ORIGIN}${path}`, 302)
 }
 
-Deno.serve(async (req) => {
+Deno.serve(async (req: Request) => {
   const url = new URL(req.url)
   const code = url.searchParams.get('code') ?? ''
   const state = url.searchParams.get('state') ?? ''
