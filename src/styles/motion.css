@@ -1,0 +1,280 @@
+/* Motion, tactile button effects, and modern native transitions */
+
+/* Themed subtle scrollbars */
+html {
+  scrollbar-color: var(--color-border) transparent;
+  scrollbar-width: thin;
+}
+
+/* Tactile button system */
+.btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transform: translate3d(0, 0, 0);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-med), transform var(--transition-press);
+}
+
+/* Subtle diagonal sheen sweep on hover for solid action buttons */
+.btn-primary::before,
+.btn-success::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(115deg, transparent 20%, rgb(255 255 255 / 0.22) 50%, transparent 80%);
+  transform: translateX(-120%);
+  transition: transform 520ms var(--ease-out);
+  pointer-events: none;
+}
+
+.btn-primary:hover:not(:disabled)::before,
+.btn-success:hover:not(:disabled)::before {
+  transform: translateX(120%);
+}
+
+/* CSS-only tactile click pulse on all buttons */
+.btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle, rgb(255 255 255 / 0.35) 10%, transparent 70%);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: transform 360ms var(--ease-out), opacity 360ms var(--ease-out);
+  pointer-events: none;
+}
+
+.btn-secondary::after,
+.btn-subtle::after,
+.btn-danger::after {
+  background: radial-gradient(circle, rgb(15 23 42 / 0.1) 10%, transparent 70%);
+}
+
+.btn:active:not(:disabled)::after {
+  opacity: 1;
+  transform: scale(1.8);
+  transition: transform 0ms, opacity 0ms;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.982);
+}
+
+.btn-primary:hover:not(:disabled) {
+  box-shadow: var(--shadow-primary-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  box-shadow: var(--shadow-primary-active);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--color-text-secondary);
+  box-shadow: var(--shadow-control-hover);
+}
+
+.btn-subtle:hover:not(:disabled) {
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.06);
+}
+
+.btn-success:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: var(--shadow-success-hover);
+}
+
+.btn-danger:hover:not(:disabled) {
+  box-shadow: var(--shadow-danger-hover);
+}
+
+.btn svg {
+  transition: transform 180ms var(--ease-spring);
+}
+
+.btn:hover:not(:disabled) svg {
+  transform: scale(1.08);
+}
+
+/* Text links and back links */
+.link-button,
+.back-link {
+  transition: color var(--transition-fast), transform var(--transition-fast);
+}
+
+.back-link:hover {
+  transform: translateX(-2px);
+}
+
+/* Filter pills */
+.filter-pill {
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-press);
+}
+
+.filter-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.06);
+}
+
+.filter-pill:active {
+  transform: scale(0.96);
+}
+
+.filter-pill[aria-pressed='true'] {
+  box-shadow: 0 2px 10px rgb(29 78 216 / 0.22);
+}
+
+/* Brand mark, navigation & switcher polish */
+.brand-mark img {
+  transition: transform 280ms var(--ease-spring);
+}
+
+.brand-mark:hover img {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+.sidebar-link {
+  transition: background-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.sidebar-link:hover {
+  transform: translateX(2px);
+}
+
+.sidebar-link svg {
+  transition: transform 200ms var(--ease-spring);
+}
+
+.sidebar-link:hover svg {
+  transform: scale(1.1);
+}
+
+.workspace-switcher {
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-press);
+}
+
+.workspace-switcher:hover {
+  border-color: var(--color-border-control);
+  box-shadow: 0 2px 8px rgb(15 23 42 / 0.05);
+}
+
+.workspace-switcher:active {
+  transform: scale(0.985);
+}
+
+.sidebar-account-name,
+.topbar-nav-link {
+  transition: color var(--transition-fast);
+}
+
+/* Interactive row highlights */
+.tasks-table tbody tr,
+.list-row,
+.workspace-row {
+  transition: background-color var(--transition-fast);
+}
+
+.tasks-table tbody tr:hover,
+.workspace-row:hover {
+  background: var(--color-canvas);
+}
+
+.task-title-link {
+  transition: color var(--transition-fast);
+}
+
+/* Calm breathing dot for active work statuses */
+@keyframes statusPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.badge-in-progress .status-dot,
+.badge-review .status-dot {
+  animation: statusPulse 2.4s ease-in-out infinite;
+}
+
+/* Authored subtle entrance on route surfaces and feedback banners */
+@keyframes surfaceEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.app-main,
+.page-container,
+.auth-card {
+  animation: surfaceEnter 280ms var(--ease-out) both;
+}
+
+.notice,
+.readonly-banner,
+.state-alert-box {
+  animation: surfaceEnter 200ms var(--ease-out) both;
+}
+
+/* Native <dialog> transitions with @starting-style (progressive enhancement) */
+.app-dialog {
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transition: opacity 200ms var(--ease-out), transform 220ms var(--ease-spring), display 220ms allow-discrete, overlay 220ms allow-discrete;
+}
+
+.app-dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .app-dialog[open] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+}
+
+.app-dialog::backdrop {
+  background: rgb(15 23 42 / 0);
+  transition: background-color 220ms var(--ease-out), display 220ms allow-discrete, overlay 220ms allow-discrete;
+}
+
+.app-dialog[open]::backdrop {
+  background: rgb(15 23 42 / 0.42);
+}
+
+@starting-style {
+  .app-dialog[open]::backdrop {
+    background: rgb(15 23 42 / 0);
+  }
+}
+
+/* Select hover/focus polish */
+.filter-select {
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  cursor: pointer;
+}
+
+.filter-select:hover {
+  border-color: var(--color-text);
+}
+
+.filter-select:focus-visible {
+  outline: none;
+  border-color: var(--color-action);
+  box-shadow: 0 0 0 3px rgb(29 78 216 / 0.16);
+}

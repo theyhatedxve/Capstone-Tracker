@@ -9,6 +9,7 @@ import './styles/workspaces.css'
 import './styles/appShell.css'
 import './styles/phase2.css'
 import './styles/phase3.css'
+import './styles/motion.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
