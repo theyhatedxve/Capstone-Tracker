@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSession } from '../app/session.jsx'
+import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
 import { NewTaskDialog } from '../components/NewTaskDialog.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'

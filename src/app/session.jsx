@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   getDisplayName,
   loadPendingEmail,
@@ -8,9 +8,9 @@ import {
   signOutSession,
 } from '../data/auth.js'
 import { getCurrentPath, getInviteFromHash, navigateTo } from './router.js'
+import { SessionContext } from './useSession.js'
 
 const PENDING_INVITE_KEY = 'capstone_tracker_pending_invite'
-const SessionContext = createContext(null)
 
 function readInitialInvite() {
   const fromHash = getInviteFromHash()
@@ -78,12 +78,4 @@ export function SessionProvider({ children }) {
   }
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
-}
-
-export function useSession() {
-  const ctx = useContext(SessionContext)
-  if (!ctx) {
-    throw new Error('useSession must be used inside SessionProvider')
-  }
-  return ctx
 }

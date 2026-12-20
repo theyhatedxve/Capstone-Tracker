@@ -1,8 +1,10 @@
 import { parseWorkspaceRoute } from './app/router.js'
-import { SessionProvider, useSession } from './app/session.jsx'
+import { SessionProvider } from './app/session.jsx'
+import { useSession } from './app/useSession.js'
 import { AccountPage } from './pages/AccountPage.jsx'
 import { AuthConfirmPage } from './pages/AuthConfirmPage.jsx'
 import { DashboardPage } from './pages/DashboardPage.jsx'
+import { GitHubPage } from './pages/GitHubPage.jsx'
 import { JoinPage } from './pages/JoinPage.jsx'
 import { MembersPage } from './pages/MembersPage.jsx'
 import { ResetPasswordPage } from './pages/ResetPasswordPage.jsx'
@@ -29,6 +31,9 @@ function AppRoutes() {
   if (wsRoute) {
     if (wsRoute.section === 'members') {
       return <MembersPage workspaceId={wsRoute.workspaceId} />
+    }
+    if (wsRoute.section === 'github') {
+      return <GitHubPage workspaceId={wsRoute.workspaceId} />
     }
     if (wsRoute.section === 'tasks' && wsRoute.taskId) {
       return <TaskDetailPage workspaceId={wsRoute.workspaceId} taskId={wsRoute.taskId} />

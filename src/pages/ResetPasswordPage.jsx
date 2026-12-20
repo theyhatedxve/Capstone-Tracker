@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getRecoveryTokenFromHash } from '../app/router.js'
-import { useSession } from '../app/session.jsx'
+import { useSession } from '../app/useSession.js'
 import { BrandMark } from '../components/BrandMark.jsx'
 import { Button } from '../components/Button.jsx'
 import { InputField } from '../components/InputField.jsx'

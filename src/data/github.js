@@ -1,6 +1,6 @@
 import { supabaseRequest } from './supabase.js'
 
-// Matches docs/API.md POST /functions/v1/github-authorize contract.
+// Matches docs/API.md GitHub authorization and activity endpoints.
 export async function startGitHubAuthorization({
   purpose,
   workspaceId,
@@ -17,5 +17,31 @@ export async function startGitHubAuthorization({
     method: 'POST',
     token: accessToken,
     body: payload,
+  })
+}
+
+export async function unlinkGitHubIdentity(accessToken) {
+  return supabaseRequest('/rest/v1/rpc/unlink_github_identity', {
+    method: 'POST',
+    token: accessToken,
+  })
+}
+
+export async function readGitHubActivity({ workspaceId, memberUserId, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/read_github_activity', {
+    method: 'POST',
+    token: accessToken,
+    body: {
+      p_workspace_id: workspaceId,
+      p_member_user_id: memberUserId || null,
+    },
+  })
+}
+
+export async function disconnectGitHubRepository({ workspaceId, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/disconnect_github_repository', {
+    method: 'POST',
+    token: accessToken,
+    body: { p_workspace_id: workspaceId },
   })
 }

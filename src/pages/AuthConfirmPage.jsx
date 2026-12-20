@@ -1,4 +1,4 @@
-import { useSession } from '../app/session.jsx'
+import { useSession } from '../app/useSession.js'
 import { BrandMark } from '../components/BrandMark.jsx'
 import { Button } from '../components/Button.jsx'
 import { CheckCircleIcon } from '../components/Icons.jsx'

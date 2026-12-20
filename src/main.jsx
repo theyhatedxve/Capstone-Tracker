@@ -8,6 +8,7 @@ import './styles/pages.css'
 import './styles/workspaces.css'
 import './styles/appShell.css'
 import './styles/phase2.css'
+import './styles/phase3.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
