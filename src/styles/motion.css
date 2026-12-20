@@ -233,7 +233,7 @@ html {
 .app-main,
 .page-container,
 .auth-card {
-  animation: surfaceEnter 280ms var(--ease-out) both;
+  animation: surfaceEnter 280ms var(--ease-out) backwards;
 }
 
 .notice,

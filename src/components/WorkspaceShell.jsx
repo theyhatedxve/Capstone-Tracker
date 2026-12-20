@@ -83,10 +83,8 @@ export function WorkspaceShell({
         </a>
       </aside>
 
-      <main className="app-main">
-        {children}
-        <AppFooter />
-      </main>
+      <main className="app-main">{children}</main>
+      <AppFooter />
     </div>
   )
 }

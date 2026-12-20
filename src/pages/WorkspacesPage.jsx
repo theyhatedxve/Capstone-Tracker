@@ -274,9 +274,9 @@ export function WorkspacesPage() {
               </div>
             </form>
           </div>
-          <AppFooter />
         </div>
       </main>
+      <AppFooter />
     </div>
   )
 }
