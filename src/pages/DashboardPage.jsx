@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
+import { SkeletonListRows } from '../components/LoadingSkeleton.jsx'
 import { NewTaskDialog } from '../components/NewTaskDialog.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
@@ -144,10 +145,10 @@ export function DashboardPage({ workspaceId }) {
                 View all in Tasks →
               </button>
             </div>
-            {reviewQueue.length === 0 ? (
-              <div className="list-row">
-                <p className="panel-description">No tasks are waiting for review.</p>
-              </div>
+            {loading ? (
+              <SkeletonListRows count={2} label="Loading review queue..." />
+            ) : reviewQueue.length === 0 ? (
+              <div className="list-row"><p className="panel-description">No tasks are waiting for review.</p></div>
             ) : (
               reviewQueue.map((task) => {
                 const assignee = memberById[task.assignee_user_id]
@@ -189,10 +190,10 @@ export function DashboardPage({ workspaceId }) {
               <h2 className="panel-title">In progress</h2>
               <span className="panel-meta tabular-nums">{inProgressTasks.length} active</span>
             </div>
-            {inProgressTasks.length === 0 ? (
-              <div className="list-row">
-                <p className="panel-description">No tasks are currently in progress.</p>
-              </div>
+            {loading ? (
+              <SkeletonListRows count={2} label="Loading in progress tasks..." />
+            ) : inProgressTasks.length === 0 ? (
+              <div className="list-row"><p className="panel-description">No tasks are currently in progress.</p></div>
             ) : (
               inProgressTasks.map((task) => {
                 const assignee = memberById[task.assignee_user_id]
@@ -224,10 +225,10 @@ export function DashboardPage({ workspaceId }) {
               <h2 className="panel-title">Team summary</h2>
               <span className="panel-meta tabular-nums">{members.length} members</span>
             </div>
-            {members.length === 0 ? (
-              <div className="list-row">
-                <p className="panel-description">No members loaded yet.</p>
-              </div>
+            {loading ? (
+              <SkeletonListRows count={3} showAvatar compact label="Loading team summary..." />
+            ) : members.length === 0 ? (
+              <div className="list-row"><p className="panel-description">No members loaded yet.</p></div>
             ) : (
               members.map((member) => (
                 <div key={member.id} className="list-row list-row-inline" style={{ padding: '12px 20px' }}>

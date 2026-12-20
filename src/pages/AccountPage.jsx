@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
+import { AboutSection, AppFooter } from '../components/AppFooter.jsx'
 import { Button } from '../components/Button.jsx'
 import { InputField } from '../components/InputField.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
@@ -146,6 +147,16 @@ export function AccountPage() {
       <main className="page-shell">
         <div className="page-container">
           <div className="page-heading-group">
+            <div>
+              <Button
+                variant="subtle"
+                className="btn-back"
+                onClick={() => navigate('/workspaces')}
+              >
+                <span className="btn-back-arrow" aria-hidden="true">←</span>
+                Back to Workspaces
+              </Button>
+            </div>
             <h1 className="page-title">Account</h1>
             <p className="page-subtitle">
               Manage your display name, personal GitHub identity link, and session.
@@ -245,9 +256,11 @@ export function AccountPage() {
                 Sign out
               </Button>
             </section>
+            <AboutSection />
           </div>
         </div>
       </main>
+      <AppFooter />
     </div>
   )
 }
