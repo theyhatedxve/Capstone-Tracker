@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
+import { GitHubInstallGuide } from '../components/GitHubInstallGuide.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
@@ -176,46 +177,52 @@ export function GitHubPage({ workspaceId }) {
       {loading ? (
         <p className="panel-description">Loading GitHub activity...</p>
       ) : status === 'not_connected' ? (
-        <section className="panel panel-padded" style={{ maxWidth: 460 }}>
-          <div><StatusBadge tone="todo">Not connected</StatusBadge></div>
-          <h2 className="panel-title">Connect a GitHub repository</h2>
-          <p className="panel-description">
-            Connect one repository per workspace to view attributed commits and pull requests
-            alongside progress updates. Read-only Contents and Pull requests access.
-          </p>
-          {isLeader ? (
-            <>
-              <label className="sr-only" htmlFor="repo-full-name">Repository name</label>
-              <input
-                id="repo-full-name"
-                type="text"
-                className="field-input"
-                placeholder="owner/repository"
-                value={repoInput}
-                onChange={(e) => setRepoInput(e.target.value)}
-              />
-              <Button fullWidth onClick={handleConnect} disabled={busy}>
-                Authorize GitHub App
-              </Button>
-            </>
-          ) : (
-            <p className="field-helper">Ask your workspace leader to connect the team repository.</p>
-          )}
-        </section>
+        <div className={isLeader ? 'github-grid' : undefined}>
+          <section className="panel panel-padded">
+            <div><StatusBadge tone="todo">Not connected</StatusBadge></div>
+            <h2 className="panel-title">Connect a GitHub repository</h2>
+            <p className="panel-description">
+              Connect one repository per workspace to view attributed commits and pull requests
+              alongside progress updates. Read-only Contents and Pull requests access.
+            </p>
+            {isLeader ? (
+              <>
+                <label className="sr-only" htmlFor="repo-full-name">Repository name</label>
+                <input
+                  id="repo-full-name"
+                  type="text"
+                  className="field-input"
+                  placeholder="owner/repository"
+                  value={repoInput}
+                  onChange={(e) => setRepoInput(e.target.value)}
+                />
+                <Button fullWidth onClick={handleConnect} disabled={busy}>
+                  Authorize GitHub App
+                </Button>
+              </>
+            ) : (
+              <p className="field-helper">Ask your workspace leader to connect the team repository.</p>
+            )}
+          </section>
+          {isLeader ? <GitHubInstallGuide /> : null}
+        </div>
       ) : status === 'access_lost' ? (
-        <section className="panel panel-padded" style={{ maxWidth: 460 }}>
-          <StatusBadge tone="access_lost">Access lost</StatusBadge>
-          <h2 className="panel-title">Repository access was removed</h2>
-          <div className="state-alert-box state-alert-error" role="alert">
-            Imported activity is hidden because the GitHub App no longer has access to{' '}
-            {activityState.repository}.
-          </div>
-          {isLeader ? (
-            <Button fullWidth onClick={handleDisconnect} disabled={busy}>
-              Reset connection
-            </Button>
-          ) : null}
-        </section>
+        <div className={isLeader ? 'github-grid' : undefined}>
+          <section className="panel panel-padded">
+            <div><StatusBadge tone="access_lost">Access lost</StatusBadge></div>
+            <h2 className="panel-title">Repository access was removed</h2>
+            <div className="state-alert-box state-alert-error" role="alert">
+              Imported activity is hidden because the GitHub App no longer has access to{' '}
+              {activityState.repository}.
+            </div>
+            {isLeader ? (
+              <Button fullWidth onClick={handleDisconnect} disabled={busy}>
+                Reset connection
+              </Button>
+            ) : null}
+          </section>
+          {isLeader ? <GitHubInstallGuide /> : null}
+        </div>
       ) : (
         <>
           {status === 'sync_error' ? (

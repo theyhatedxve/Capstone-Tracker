@@ -60,6 +60,25 @@
   padding: 20px 28px;
 }
 
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-text-body-muted);
+}
+
+.install-steps code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--color-surface-muted);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
 @media (max-width: 1024px) {
   .github-grid,
   .github-states-grid {
