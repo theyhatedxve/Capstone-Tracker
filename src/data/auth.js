@@ -75,9 +75,9 @@ export async function signInWithEmail({ email, password }) {
 
 export async function requestPasswordReset(email) {
   const redirectTo = `${window.location.origin}/auth/reset`
-  await supabaseRequest('/auth/v1/recover', {
+  await supabaseRequest(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
     method: 'POST',
-    body: { email: email.trim(), redirect_to: redirectTo },
+    body: { email: email.trim() },
   })
 }
 
