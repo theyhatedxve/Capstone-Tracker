@@ -1,0 +1,208 @@
+import { useEffect, useState } from 'react'
+import { useSession } from '../app/session.jsx'
+import { Button } from '../components/Button.jsx'
+import { NoticeBanner } from '../components/NoticeBanner.jsx'
+import { StatusBadge } from '../components/StatusBadge.jsx'
+import { TopBar } from '../components/TopBar.jsx'
+import { isSupabaseConfigured } from '../data/supabase.js'
+import { claimInvitation, createWorkspace, listWorkspaces } from '../data/workspaces.js'
+
+const PREVIEW_WORKSPACES = [
+  {
+    id: 'preview-transit',
+    name: 'Smart Campus Transit',
+    role: 'leader',
+    roleLabel: 'Leader',
+    summary: '4 members · 3 ready for review · Synced 12m ago',
+  },
+  {
+    id: 'preview-health',
+    name: 'HealthCheck Mobile Triage',
+    role: 'teammate',
+    roleLabel: 'Teammate',
+    summary: '5 members · 2 assigned to you · Synced 1h ago',
+  },
+]
+
+export function WorkspacesPage() {
+  const { accessToken, user, displayName, navigate } = useSession()
+  const [workspaces, setWorkspaces] = useState(isSupabaseConfigured ? [] : PREVIEW_WORKSPACES)
+  const [joinCode, setJoinCode] = useState('')
+  const [workspaceName, setWorkspaceName] = useState('')
+  const [feedback, setFeedback] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !accessToken) {
+      return
+    }
+    let active = true
+    listWorkspaces(accessToken)
+      .then((rows) => {
+        if (!active) return
+        setWorkspaces(
+          rows.map((row) => ({
+            id: row.id,
+            name: row.name,
+            role: row.leader_user_id === user?.id ? 'leader' : 'teammate',
+            roleLabel: row.leader_user_id === user?.id ? 'Leader' : 'Teammate',
+            summary: 'Active workspace',
+          })),
+        )
+      })
+      .catch((error) => {
+        if (active) setFeedback({ tone: 'error', text: error.message })
+      })
+    return () => {
+      active = false
+    }
+  }, [accessToken, user?.id])
+
+  async function handleJoin(event) {
+    event.preventDefault()
+    if (!joinCode.trim()) {
+      setFeedback({ tone: 'error', text: 'Enter an invite code from your team leader.' })
+      return
+    }
+    setBusy(true)
+    setFeedback(null)
+    try {
+      const workspaceId = await claimInvitation({ code: joinCode, accessToken })
+      setJoinCode('')
+      navigate(`/workspaces/${workspaceId}`)
+    } catch (error) {
+      setFeedback({ tone: 'error', text: error.message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleCreate(event) {
+    event.preventDefault()
+    if (!workspaceName.trim()) {
+      setFeedback({ tone: 'error', text: 'Enter a name for your new workspace.' })
+      return
+    }
+    setBusy(true)
+    setFeedback(null)
+    try {
+      const workspaceId = await createWorkspace({ name: workspaceName, accessToken })
+      setWorkspaceName('')
+      navigate(`/workspaces/${workspaceId}`)
+    } catch (error) {
+      setFeedback({ tone: 'error', text: error.message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div>
+      <TopBar currentPath="/workspaces" displayName={displayName} onNavigate={navigate} />
+      <main className="page-shell">
+        <div className="page-container">
+          <div className="page-header">
+            <div className="page-heading-group">
+              <h1 className="page-title">Workspaces</h1>
+              <p className="page-subtitle">
+                Open an active capstone group, start a new one, or join with a code.
+              </p>
+            </div>
+            <Button
+              onClick={() => document.getElementById('new-workspace-name')?.focus()}
+            >
+              Create workspace
+            </Button>
+          </div>
+
+          {!isSupabaseConfigured ? (
+            <NoticeBanner tone="info">
+              Showing Figma preview rows until Supabase credentials are configured in .env.local.
+            </NoticeBanner>
+          ) : null}
+
+          {feedback ? (
+            <NoticeBanner tone={feedback.tone}>{feedback.text}</NoticeBanner>
+          ) : null}
+
+          <section className="panel" aria-label="Your workspaces">
+            {workspaces.length === 0 ? (
+              <div className="panel-padded">
+                <p className="panel-description">
+                  No workspaces yet. Create a workspace or enter an invite code below.
+                </p>
+              </div>
+            ) : (
+              workspaces.map((workspace) => (
+                <div key={workspace.id} className="workspace-row">
+                  <div className="workspace-meta">
+                    <div className="workspace-title-row">
+                      <h2 className="workspace-name">{workspace.name}</h2>
+                      <StatusBadge tone={workspace.role}>{workspace.roleLabel}</StatusBadge>
+                    </div>
+                    <p className="workspace-summary tabular-nums">{workspace.summary}</p>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate(`/workspaces/${workspace.id}`)}
+                  >
+                    Open
+                  </Button>
+                </div>
+              ))
+            )}
+          </section>
+
+          <div className="two-col-grid">
+            <form className="panel panel-padded" onSubmit={handleJoin}>
+              <h2 className="panel-title">Join with a code</h2>
+              <p className="panel-description">
+                Enter the invite code your team leader shared.
+              </p>
+              <div className="inline-form-row">
+                <label htmlFor="join-code" className="sr-only">
+                  Invite code
+                </label>
+                <input
+                  id="join-code"
+                  type="text"
+                  className="field-input"
+                  placeholder="CAP-8F4K-29QM"
+                  value={joinCode}
+                  onChange={(event) => setJoinCode(event.target.value)}
+                />
+                <Button variant="secondary" type="submit" disabled={busy}>
+                  Join
+                </Button>
+              </div>
+            </form>
+
+            <form className="panel panel-padded" onSubmit={handleCreate}>
+              <h2 className="panel-title">Start a new workspace</h2>
+              <p className="panel-description">
+                You will become the workspace leader and can invite teammates.
+              </p>
+              <div className="inline-form-row">
+                <label htmlFor="new-workspace-name" className="sr-only">
+                  Workspace name
+                </label>
+                <input
+                  id="new-workspace-name"
+                  type="text"
+                  className="field-input"
+                  maxLength={120}
+                  placeholder="e.g., Automated Greenhouse"
+                  value={workspaceName}
+                  onChange={(event) => setWorkspaceName(event.target.value)}
+                />
+                <Button type="submit" disabled={busy}>
+                  Create
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}

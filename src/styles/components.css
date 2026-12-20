@@ -1,0 +1,277 @@
+/* Reusable UI primitives matching Figma 01 · Design System */
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text);
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.brand-mark img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  white-space: nowrap;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.btn-primary {
+  background: var(--color-action);
+  color: #ffffff;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-action-hover);
+  color: #ffffff;
+}
+
+.btn-secondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border-control);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+}
+
+.btn-subtle {
+  background: var(--color-surface-muted);
+  color: var(--color-text-body-muted);
+  font-weight: 500;
+}
+
+.btn-subtle:hover:not(:disabled) {
+  background: var(--color-border-subtle);
+  color: var(--color-text);
+}
+
+.btn-success {
+  background: var(--color-success-text);
+  color: #ffffff;
+}
+
+.btn-danger {
+  background: var(--color-surface);
+  color: var(--color-error-text);
+  border-color: var(--color-error-text);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--color-error-bg);
+}
+
+/* Text link action */
+.link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-action);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.link-button:hover {
+  color: var(--color-action-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Form fields */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.field-label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--color-text);
+}
+
+.field-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.field-input::placeholder {
+  color: var(--color-text-placeholder);
+}
+
+.field-input:focus {
+  outline: none;
+  border-color: var(--color-action);
+  box-shadow: 0 0 0 3px rgb(29 78 216 / 0.16);
+}
+
+.field-input[aria-invalid='true'] {
+  border-color: var(--color-error-text);
+}
+
+.field-input[aria-invalid='true']:focus {
+  box-shadow: 0 0 0 3px rgb(153 27 27 / 0.16);
+}
+
+.field-helper {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-secondary);
+}
+
+.field-error {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-error-text);
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.badge-leader {
+  background: var(--color-action-soft);
+  border-color: var(--color-action-border);
+  color: var(--color-action);
+}
+
+.badge-teammate,
+.badge-todo {
+  background: var(--color-surface-muted);
+  border-color: var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.badge-in-progress {
+  background: var(--color-action-soft);
+  border-color: var(--color-action-border);
+  color: var(--color-action-hover);
+}
+
+.badge-review,
+.badge-stale {
+  background: var(--color-attention-bg);
+  color: var(--color-attention-text);
+}
+
+.badge-done {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.badge-access-lost {
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+}
+
+/* Inline notice banners */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.notice svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.notice-info {
+  background: var(--color-action-soft);
+  border-color: var(--color-action-border);
+  color: var(--color-action-hover);
+}
+
+.notice-success {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+}
+
+.notice-attention {
+  background: var(--color-attention-bg);
+  color: var(--color-attention-text);
+}
+
+.notice-error {
+  background: var(--color-error-bg);
+  border-color: var(--color-error-border);
+  color: var(--color-error-text);
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--color-avatar-bg);
+  color: var(--color-avatar-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  flex-shrink: 0;
+}

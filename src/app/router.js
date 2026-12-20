@@ -1,0 +1,29 @@
+// Minimal History API router matching routes in docs/SCREEN_FLOWS.md.
+export function getCurrentPath() {
+  return window.location.pathname || '/'
+}
+
+export function getInviteFromHash() {
+  const hash = window.location.hash || ''
+  const match = hash.match(/invite=([^&]+)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+export function getRecoveryTokenFromHash() {
+  const hash = window.location.hash || ''
+  const params = new URLSearchParams(hash.replace(/^#/, ''))
+  return params.get('access_token') || ''
+}
+
+export function navigateTo(path, { replace = false } = {}) {
+  if (replace) {
+    window.history.replaceState({}, '', path)
+  } else {
+    window.history.pushState({}, '', path)
+  }
+  window.dispatchEvent(new PopStateEvent('popstate'))
+}
+
+export function isWorkspaceDetailPath(pathname) {
+  return /^\/workspaces\/[^/]+/.test(pathname)
+}
