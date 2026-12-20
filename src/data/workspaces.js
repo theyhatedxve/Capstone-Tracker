@@ -1,6 +1,6 @@
 import { isSupabaseConfigured, supabaseRequest } from './supabase.js'
 
-// Matches docs/API.md endpoints for Phase 0/1 workspace checks.
+// Matches docs/API.md endpoints for Phase 0/1 workspaces and invitations.
 export async function listWorkspaces(accessToken) {
   if (!isSupabaseConfigured || !accessToken) {
     return []
@@ -10,11 +10,42 @@ export async function listWorkspaces(accessToken) {
   })
 }
 
+export async function listWorkspaceMembers({ workspaceId, accessToken }) {
+  return supabaseRequest(
+    `/rest/v1/workspace_members?workspace_id=eq.${workspaceId}&select=workspace_id,user_id,joined_at`,
+    { token: accessToken },
+  )
+}
+
 export async function createWorkspace({ name, accessToken }) {
   return supabaseRequest('/rest/v1/rpc/create_workspace', {
     method: 'POST',
     token: accessToken,
     body: { workspace_name: name.trim() },
+  })
+}
+
+export async function readInvitationStatus({ workspaceId, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/read_invitation_status', {
+    method: 'POST',
+    token: accessToken,
+    body: { p_workspace_id: workspaceId },
+  })
+}
+
+export async function issueInvitation({ workspaceId, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/issue_invitation', {
+    method: 'POST',
+    token: accessToken,
+    body: { p_workspace_id: workspaceId },
+  })
+}
+
+export async function revokeInvitation({ workspaceId, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/revoke_invitation', {
+    method: 'POST',
+    token: accessToken,
+    body: { p_workspace_id: workspaceId },
   })
 }
 

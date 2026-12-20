@@ -27,3 +27,13 @@ export function navigateTo(path, { replace = false } = {}) {
 export function isWorkspaceDetailPath(pathname) {
   return /^\/workspaces\/[^/]+/.test(pathname)
 }
+
+export function parseWorkspaceRoute(pathname) {
+  const match = pathname.match(/^\/workspaces\/([^/]+)(?:\/(tasks|members|github))?(?:\/([^/]+))?/)
+  if (!match) return null
+  return {
+    workspaceId: decodeURIComponent(match[1]),
+    section: match[2] || 'dashboard',
+    taskId: match[3] ? decodeURIComponent(match[3]) : null,
+  }
+}

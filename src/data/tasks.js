@@ -1,0 +1,72 @@
+import { supabaseRequest } from './supabase.js'
+
+// Matches docs/API.md endpoints for Phase 2 tasks and reviews.
+export async function listTasks({ workspaceId, status, assigneeId, accessToken }) {
+  const params = new URLSearchParams({
+    workspace_id: `eq.${workspaceId}`,
+    select: 'id,workspace_id,assignee_user_id,title,description,due_on,status,version,created_at,updated_at',
+    order: 'due_on.asc',
+  })
+  if (status && status !== 'all') {
+    params.set('status', `eq.${status}`)
+  }
+  if (assigneeId && assigneeId !== 'all') {
+    params.set('assignee_user_id', `eq.${assigneeId}`)
+  }
+  return supabaseRequest(`/rest/v1/tasks?${params.toString()}`, { token: accessToken })
+}
+
+export async function createTask({ workspaceId, title, description, dueOn, assigneeUserId, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/create_task', {
+    method: 'POST',
+    token: accessToken,
+    body: {
+      p_workspace_id: workspaceId,
+      p_title: title.trim(),
+      p_description: description.trim(),
+      p_due_on: dueOn,
+      p_assignee_user_id: assigneeUserId,
+    },
+  })
+}
+
+export async function postTaskUpdate({ workspaceId, taskId, expectedVersion, note, blocker, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/post_task_update', {
+    method: 'POST',
+    token: accessToken,
+    body: {
+      p_workspace_id: workspaceId,
+      p_task_id: taskId,
+      p_expected_version: expectedVersion,
+      p_note: note.trim(),
+      p_blocker: blocker?.trim() || null,
+    },
+  })
+}
+
+export async function submitTaskReview({ workspaceId, taskId, expectedVersion, note, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/submit_task_review', {
+    method: 'POST',
+    token: accessToken,
+    body: {
+      p_workspace_id: workspaceId,
+      p_task_id: taskId,
+      p_expected_version: expectedVersion,
+      p_note: note.trim(),
+    },
+  })
+}
+
+export async function reviewTask({ workspaceId, taskId, expectedVersion, decision, feedback, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/review_task', {
+    method: 'POST',
+    token: accessToken,
+    body: {
+      p_workspace_id: workspaceId,
+      p_task_id: taskId,
+      p_expected_version: expectedVersion,
+      p_decision: decision,
+      p_feedback: feedback?.trim() || null,
+    },
+  })
+}
