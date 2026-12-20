@@ -5,7 +5,14 @@ import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { TopBar } from '../components/TopBar.jsx'
 import { isSupabaseConfigured } from '../data/supabase.js'
-import { claimInvitation, createWorkspace, listWorkspaces } from '../data/workspaces.js'
+import {
+  claimInvitation,
+  createWorkspace,
+  deleteWorkspace,
+  listWorkspaces,
+} from '../data/workspaces.js'
+
+const MAX_OWNED_WORKSPACES = 2
 
 const PREVIEW_WORKSPACES = [
   {
@@ -31,6 +38,9 @@ export function WorkspacesPage() {
   const [workspaceName, setWorkspaceName] = useState('')
   const [feedback, setFeedback] = useState(null)
   const [busy, setBusy] = useState(false)
+
+  const ownedCount = workspaces.filter((workspace) => workspace.role === 'leader').length
+  const atWorkspaceLimit = ownedCount >= MAX_OWNED_WORKSPACES
 
   useEffect(() => {
     if (!isSupabaseConfigured || !accessToken) {
@@ -79,6 +89,13 @@ export function WorkspacesPage() {
 
   async function handleCreate(event) {
     event.preventDefault()
+    if (atWorkspaceLimit) {
+      setFeedback({
+        tone: 'error',
+        text: `You can create up to ${MAX_OWNED_WORKSPACES} workspaces. Delete one of your owned workspaces to create another.`,
+      })
+      return
+    }
     if (!workspaceName.trim()) {
       setFeedback({ tone: 'error', text: 'Enter a name for your new workspace.' })
       return
@@ -89,6 +106,34 @@ export function WorkspacesPage() {
       const workspaceId = await createWorkspace({ name: workspaceName, accessToken })
       setWorkspaceName('')
       navigate(`/workspaces/${workspaceId}`)
+    } catch (error) {
+      const message =
+        error.message === 'workspace_limit_reached'
+          ? `You can create up to ${MAX_OWNED_WORKSPACES} workspaces. Delete one of your owned workspaces to create another.`
+          : error.message
+      setFeedback({ tone: 'error', text: message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleDelete(workspace) {
+    const confirmed = window.confirm(
+      `Delete "${workspace.name}"? This permanently removes its tasks, updates, invitations, and GitHub connection.`,
+    )
+    if (!confirmed) return
+
+    setBusy(true)
+    setFeedback(null)
+    try {
+      if (isSupabaseConfigured) {
+        await deleteWorkspace({ workspaceId: workspace.id, accessToken })
+      }
+      setWorkspaces((prev) => prev.filter((item) => item.id !== workspace.id))
+      setFeedback({
+        tone: 'info',
+        text: `Workspace "${workspace.name}" deleted. You can create a new workspace now.`,
+      })
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
     } finally {
@@ -110,6 +155,7 @@ export function WorkspacesPage() {
             </div>
             <Button
               onClick={() => document.getElementById('new-workspace-name')?.focus()}
+              disabled={atWorkspaceLimit}
             >
               Create workspace
             </Button>
@@ -142,12 +188,23 @@ export function WorkspacesPage() {
                     </div>
                     <p className="workspace-summary tabular-nums">{workspace.summary}</p>
                   </div>
-                  <Button
-                    variant="secondary"
-                    onClick={() => navigate(`/workspaces/${workspace.id}`)}
-                  >
-                    Open
-                  </Button>
+                  <div className="app-header-actions">
+                    <Button
+                      variant="secondary"
+                      onClick={() => navigate(`/workspaces/${workspace.id}`)}
+                    >
+                      Open
+                    </Button>
+                    {workspace.role === 'leader' ? (
+                      <Button
+                        variant="danger"
+                        onClick={() => handleDelete(workspace)}
+                        disabled={busy}
+                      >
+                        Delete
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               ))
             )}
@@ -178,9 +235,16 @@ export function WorkspacesPage() {
             </form>
 
             <form className="panel panel-padded" onSubmit={handleCreate}>
-              <h2 className="panel-title">Start a new workspace</h2>
+              <div className="list-row-top">
+                <h2 className="panel-title">Start a new workspace</h2>
+                <span className="panel-meta tabular-nums">
+                  {ownedCount}/{MAX_OWNED_WORKSPACES} created
+                </span>
+              </div>
               <p className="panel-description">
-                You will become the workspace leader and can invite teammates.
+                {atWorkspaceLimit
+                  ? `You have reached the ${MAX_OWNED_WORKSPACES}-workspace limit. Delete one you lead to create another.`
+                  : 'You will become the workspace leader and can invite teammates.'}
               </p>
               <div className="inline-form-row">
                 <label htmlFor="new-workspace-name" className="sr-only">
@@ -194,8 +258,9 @@ export function WorkspacesPage() {
                   placeholder="e.g., Automated Greenhouse"
                   value={workspaceName}
                   onChange={(event) => setWorkspaceName(event.target.value)}
+                  disabled={atWorkspaceLimit}
                 />
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" disabled={busy || atWorkspaceLimit}>
                   Create
                 </Button>
               </div>

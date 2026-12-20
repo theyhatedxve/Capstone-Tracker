@@ -25,6 +25,14 @@ export async function createWorkspace({ name, accessToken }) {
   })
 }
 
+export async function deleteWorkspace({ workspaceId, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/delete_workspace', {
+    method: 'POST',
+    token: accessToken,
+    body: { p_workspace_id: workspaceId },
+  })
+}
+
 export async function readInvitationStatus({ workspaceId, accessToken }) {
   return supabaseRequest('/rest/v1/rpc/read_invitation_status', {
     method: 'POST',
