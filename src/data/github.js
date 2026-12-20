@@ -13,11 +13,20 @@ export async function startGitHubAuthorization({
     payload.repository_full_name = repositoryFullName.trim()
   }
 
-  return supabaseRequest('/functions/v1/github-authorize', {
-    method: 'POST',
-    token: accessToken,
-    body: payload,
-  })
+  try {
+    return await supabaseRequest('/functions/v1/github-authorize', {
+      method: 'POST',
+      token: accessToken,
+      body: payload,
+    })
+  } catch (error) {
+    if (error?.code === 'network_error') {
+      throw new Error(
+        'GitHub OAuth Edge Function (github-authorize) is not deployed yet on this Supabase project.',
+      )
+    }
+    throw error
+  }
 }
 
 export async function unlinkGitHubIdentity(accessToken) {
