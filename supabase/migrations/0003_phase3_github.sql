@@ -168,3 +168,6 @@ begin
   );
 end;
 $$;
+
+grant select on public.github_identities to authenticated;
+notify pgrst, 'reload schema';

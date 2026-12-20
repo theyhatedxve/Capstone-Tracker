@@ -1,28 +1,58 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
 import { NewTaskDialog } from '../components/NewTaskDialog.jsx'
+import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
-import {
-  PREVIEW_MEMBERS,
-  PREVIEW_TASKS,
-  PREVIEW_WORKSPACE,
-  STATUS_LABELS,
-} from '../data/previewData.js'
+import { STATUS_LABELS } from '../data/previewData.js'
+import { isSupabaseConfigured } from '../data/supabase.js'
+import { createTask, listTasks } from '../data/tasks.js'
+import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
 
 const STATUS_FILTERS = ['all', 'todo', 'in_progress', 'ready_for_review', 'done']
 
 export function TasksPage({ workspaceId }) {
-  const { displayName, navigate } = useSession()
-  const [tasks, setTasks] = useState(PREVIEW_TASKS)
+  const { user, accessToken, displayName, navigate } = useSession()
+  const [workspace, setWorkspace] = useState(null)
+  const [members, setMembers] = useState([])
+  const [isLeader, setIsLeader] = useState(false)
+  const [tasks, setTasks] = useState([])
   const [statusFilter, setStatusFilter] = useState('all')
   const [assigneeFilter, setAssigneeFilter] = useState('all')
+  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [feedback, setFeedback] = useState(null)
   const [newTaskOpen, setNewTaskOpen] = useState(false)
 
+  useEffect(() => {
+    if (!isSupabaseConfigured || !accessToken) return
+    let active = true
+    Promise.all([
+      loadWorkspaceBundle({ workspaceId, userId: user?.id, accessToken }),
+      listTasks({ workspaceId, accessToken }),
+    ])
+      .then(([bundle, taskRows]) => {
+        if (!active) return
+        setWorkspace(bundle.workspace)
+        setMembers(bundle.members)
+        setIsLeader(bundle.isLeader)
+        setTasks(taskRows || [])
+      })
+      .catch((error) => {
+        if (active) setFeedback({ tone: 'error', text: error.message })
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [workspaceId, user?.id, accessToken])
+
+  const memberById = Object.fromEntries(members.map((m) => [m.id, m]))
   const filtered = tasks.filter((task) => {
     const matchStatus = statusFilter === 'all' || task.status === statusFilter
-    const matchAssignee = assigneeFilter === 'all' || task.assigneeId === assigneeFilter
+    const matchAssignee = assigneeFilter === 'all' || task.assignee_user_id === assigneeFilter
     return matchStatus && matchAssignee
   })
 
@@ -31,33 +61,32 @@ export function TasksPage({ workspaceId }) {
     return tasks.filter((t) => t.status === status).length
   }
 
-  function handleCreateTask({ title, description, assigneeId, dueOn }) {
-    const member = PREVIEW_MEMBERS.find((m) => m.id === assigneeId) || PREVIEW_MEMBERS[0]
-    setTasks((prev) => [
-      {
-        id: `task-${Date.now()}`,
+  async function handleCreateTask({ title, description, assigneeId, dueOn }) {
+    setFeedback(null)
+    try {
+      await createTask({
+        workspaceId,
         title,
         description,
-        status: 'todo',
-        assigneeId: member.id,
-        assigneeName: member.name,
-        assigneeInitials: member.initials,
         dueOn,
-        dueLabel: dueOn,
-        version: 1,
-        timeline: [],
-      },
-      ...prev,
-    ])
+        assigneeUserId: assigneeId,
+        accessToken,
+      })
+      const refreshed = await listTasks({ workspaceId, accessToken })
+      setTasks(refreshed || [])
+      setFeedback({ tone: 'success', text: `Task "${title}" created.` })
+    } catch (error) {
+      setFeedback({ tone: 'error', text: error.message })
+    }
   }
 
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
-      workspaceName={PREVIEW_WORKSPACE.name}
-      roleLabel="Leader"
+      workspaceName={workspace?.name || (loading ? 'Loading...' : 'Workspace')}
+      roleLabel={isLeader ? 'Leader' : 'Teammate'}
       activeSection="tasks"
-      displayName={displayName || 'Maya Santos'}
+      displayName={displayName}
       onNavigate={navigate}
     >
       <div className="app-header">
@@ -65,8 +94,14 @@ export function TasksPage({ workspaceId }) {
           <h1 className="page-title">Tasks</h1>
           <p className="page-subtitle">Filter assignments, inspect progress notes, and review submissions.</p>
         </div>
-        <Button onClick={() => setNewTaskOpen(true)}>New task</Button>
+        {isLeader ? (
+          <Button onClick={() => setNewTaskOpen(true)} disabled={members.length === 0}>
+            New task
+          </Button>
+        ) : null}
       </div>
+
+      {feedback ? <NoticeBanner tone={feedback.tone}>{feedback.text}</NoticeBanner> : null}
 
       <div className="filter-bar">
         <div className="filter-pills" role="group" aria-label="Filter tasks by status">
@@ -83,18 +118,22 @@ export function TasksPage({ workspaceId }) {
           ))}
         </div>
 
-        <label className="sr-only" htmlFor="assignee-filter">Filter by assignee</label>
-        <select
-          id="assignee-filter"
-          className="filter-select"
-          value={assigneeFilter}
-          onChange={(e) => setAssigneeFilter(e.target.value)}
-        >
-          <option value="all">Assignee: Everyone</option>
-          {PREVIEW_MEMBERS.map((m) => (
-            <option key={m.id} value={m.id}>{m.name}</option>
-          ))}
-        </select>
+        {isLeader ? (
+          <>
+            <label className="sr-only" htmlFor="assignee-filter">Filter by assignee</label>
+            <select
+              id="assignee-filter"
+              className="filter-select"
+              value={assigneeFilter}
+              onChange={(e) => setAssigneeFilter(e.target.value)}
+            >
+              <option value="all">Assignee: Everyone</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </>
+        ) : null}
       </div>
 
       <section className="panel" aria-label="Task list">
@@ -108,50 +147,57 @@ export function TasksPage({ workspaceId }) {
             </tr>
           </thead>
           <tbody>
-            {filtered.length === 0 ? (
-              <tr>
-                <td colSpan={4}>No tasks match the selected filters.</td>
-              </tr>
+            {loading ? (
+              <tr><td colSpan={4}>Loading tasks...</td></tr>
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={4}>No tasks yet. {isLeader ? 'Create a task to get started.' : 'Nothing assigned to you yet.'}</td></tr>
             ) : (
-              filtered.map((task) => (
-                <tr key={task.id}>
-                  <td>
-                    <a
-                      href={`/workspaces/${workspaceId}/tasks/${task.id}`}
-                      className="task-title-link"
-                      onClick={(e) => {
-                        e.preventDefault()
-                        navigate(`/workspaces/${workspaceId}/tasks/${task.id}`)
-                      }}
-                    >
-                      {task.title}
-                    </a>
-                  </td>
-                  <td>
-                    <StatusBadge tone={task.status}>
-                      {STATUS_LABELS[task.status]}
-                    </StatusBadge>
-                  </td>
-                  <td>
-                    <span className="assignee-cell">
-                      <span className="avatar avatar-sm" aria-hidden="true">{task.assigneeInitials}</span>
-                      <span>{task.assigneeName}</span>
-                    </span>
-                  </td>
-                  <td className="tabular-nums">{task.dueLabel}</td>
-                </tr>
-              ))
+              filtered.map((task) => {
+                const assignee = memberById[task.assignee_user_id]
+                return (
+                  <tr key={task.id}>
+                    <td>
+                      <a
+                        href={`/workspaces/${workspaceId}/tasks/${task.id}`}
+                        className="task-title-link"
+                        onClick={(e) => {
+                          e.preventDefault()
+                          navigate(`/workspaces/${workspaceId}/tasks/${task.id}`)
+                        }}
+                      >
+                        {task.title}
+                      </a>
+                    </td>
+                    <td>
+                      <StatusBadge tone={task.status}>
+                        {STATUS_LABELS[task.status]}
+                      </StatusBadge>
+                    </td>
+                    <td>
+                      <span className="assignee-cell">
+                        <span className="avatar avatar-sm" aria-hidden="true">
+                          {assignee?.initials || '??'}
+                        </span>
+                        <span>{assignee?.name || 'Member'}</span>
+                      </span>
+                    </td>
+                    <td className="tabular-nums">{formatShortDate(task.due_on)}</td>
+                  </tr>
+                )
+              })
             )}
           </tbody>
         </table>
       </section>
 
-      <NewTaskDialog
-        open={newTaskOpen}
-        members={PREVIEW_MEMBERS}
-        onClose={() => setNewTaskOpen(false)}
-        onCreate={handleCreateTask}
-      />
+      {isLeader && members.length > 0 ? (
+        <NewTaskDialog
+          open={newTaskOpen}
+          members={members}
+          onClose={() => setNewTaskOpen(false)}
+          onCreate={handleCreateTask}
+        />
+      ) : null}
     </WorkspaceShell>
   )
 }

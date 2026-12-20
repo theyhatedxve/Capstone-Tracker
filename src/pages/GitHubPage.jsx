@@ -1,31 +1,72 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
-import { PREVIEW_GITHUB_COMMITS, PREVIEW_GITHUB_PRS } from '../data/previewGitHub.js'
-import { PREVIEW_WORKSPACE } from '../data/previewData.js'
-import { disconnectGitHubRepository, startGitHubAuthorization } from '../data/github.js'
+import {
+  disconnectGitHubRepository,
+  readGitHubActivity,
+  startGitHubAuthorization,
+} from '../data/github.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
-
-const MEMBERS = [
-  { id: 'all', label: 'Member: All linked (3)' },
-  { id: '@dcruz-dev', label: '@dcruz-dev' },
-  { id: '@priyapatel-cs', label: '@priyapatel-cs' },
-  { id: '@maya-santos', label: '@maya-santos' },
-]
+import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
 
 export function GitHubPage({ workspaceId }) {
-  const { accessToken, displayName, navigate } = useSession()
-  const [viewMode, setViewMode] = useState('connected')
-  const [memberFilter, setMemberFilter] = useState('all')
+  const { user, accessToken, displayName, navigate } = useSession()
+  const [workspace, setWorkspace] = useState(null)
+  const [members, setMembers] = useState([])
+  const [isLeader, setIsLeader] = useState(false)
+  const [activityState, setActivityState] = useState({
+    connected: false,
+    status: 'not_connected',
+    repository: '',
+    last_synced_at: null,
+    activity: [],
+  })
+  const [memberFilter, setMemberFilter] = useState('')
   const [repoInput, setRepoInput] = useState('')
+  const [loading, setLoading] = useState(isSupabaseConfigured)
   const [feedback, setFeedback] = useState(null)
   const [busy, setBusy] = useState(false)
 
-  const prs = PREVIEW_GITHUB_PRS.filter((p) => memberFilter === 'all' || p.author === memberFilter)
-  const commits = PREVIEW_GITHUB_COMMITS.filter((c) => memberFilter === 'all' || c.author === memberFilter)
+  async function refresh(selectedMemberId = memberFilter) {
+    const [bundle, gh] = await Promise.all([
+      loadWorkspaceBundle({ workspaceId, userId: user?.id, accessToken }),
+      readGitHubActivity({
+        workspaceId,
+        memberUserId: selectedMemberId || null,
+        accessToken,
+      }),
+    ])
+    setWorkspace(bundle.workspace)
+    setMembers(bundle.members)
+    setIsLeader(bundle.isLeader)
+    setActivityState(
+      gh || { connected: false, status: 'not_connected', repository: '', last_synced_at: null, activity: [] },
+    )
+  }
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !accessToken) return
+    let active = true
+    refresh()
+      .catch((error) => {
+        if (active) setFeedback({ tone: 'error', text: error.message })
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceId, user?.id, accessToken, memberFilter])
+
+  const items = Array.isArray(activityState.activity) ? activityState.activity : []
+  const prs = items.filter((item) => item.kind === 'pull_request')
+  const commits = items.filter((item) => item.kind === 'commit')
+  const status = activityState.status || 'not_connected'
 
   async function handleConnect() {
     if (!/^[^/\s]+\/[^/\s]+$/.test(repoInput.trim())) {
@@ -35,20 +76,17 @@ export function GitHubPage({ workspaceId }) {
     setBusy(true)
     setFeedback(null)
     try {
-      if (isSupabaseConfigured) {
-        const res = await startGitHubAuthorization({
-          purpose: 'connect_repository',
-          workspaceId,
-          repositoryFullName: repoInput,
-          accessToken,
-        })
-        if (res?.authorization_url) {
-          window.location.assign(res.authorization_url)
-          return
-        }
+      const res = await startGitHubAuthorization({
+        purpose: 'connect_repository',
+        workspaceId,
+        repositoryFullName: repoInput,
+        accessToken,
+      })
+      if (res?.authorization_url) {
+        window.location.assign(res.authorization_url)
+        return
       }
-      setViewMode('connected')
-      setFeedback({ tone: 'success', text: `First sync queued for ${repoInput.trim()}.` })
+      setFeedback({ tone: 'error', text: 'GitHub authorization URL was not returned.' })
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
     } finally {
@@ -60,10 +98,9 @@ export function GitHubPage({ workspaceId }) {
     setBusy(true)
     setFeedback(null)
     try {
-      if (isSupabaseConfigured) {
-        await disconnectGitHubRepository({ workspaceId, accessToken })
-      }
-      setViewMode('not_connected')
+      await disconnectGitHubRepository({ workspaceId, accessToken })
+      setRepoInput('')
+      await refresh('')
       setFeedback({ tone: 'info', text: 'Repository disconnected and imported activity removed.' })
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
@@ -75,61 +112,45 @@ export function GitHubPage({ workspaceId }) {
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
-      workspaceName={PREVIEW_WORKSPACE.name}
-      roleLabel="Leader"
+      workspaceName={workspace?.name || (loading ? 'Loading...' : 'Workspace')}
+      roleLabel={isLeader ? 'Leader' : 'Teammate'}
       activeSection="github"
-      displayName={displayName || 'Maya Santos'}
+      displayName={displayName}
       onNavigate={navigate}
     >
       <div className="app-header">
         <div className="page-heading-group">
           <div className="list-row-title-group">
             <h1 className="page-title">GitHub activity</h1>
-            {viewMode === 'connected' ? (
+            {status === 'connected' ? (
               <StatusBadge tone="done">Connected</StatusBadge>
-            ) : viewMode === 'stale' ? (
+            ) : status === 'sync_error' ? (
               <StatusBadge tone="stale">Sync stale</StatusBadge>
-            ) : viewMode === 'access_lost' ? (
+            ) : status === 'access_lost' ? (
               <StatusBadge tone="access_lost">Access lost</StatusBadge>
             ) : (
               <StatusBadge tone="todo">Not connected</StatusBadge>
             )}
           </div>
           <p className="field-helper">
-            {PREVIEW_WORKSPACE.githubRepo} · Last successful sync: {PREVIEW_WORKSPACE.githubLastSync} · Rolling 30-day window
+            {activityState.repository
+              ? `${activityState.repository} · Last successful sync: ${activityState.last_synced_at ? formatShortDate(activityState.last_synced_at) : 'Pending first sync'} · Rolling 30-day window`
+              : 'Connect a single GitHub repository for this workspace.'}
           </p>
         </div>
 
-        <div className="app-header-actions">
-          <label className="sr-only" htmlFor="gh-state-preview">Preview sync state</label>
-          <select
-            id="gh-state-preview"
-            className="filter-select"
-            value={viewMode}
-            onChange={(e) => setViewMode(e.target.value)}
-          >
-            <option value="connected">State: Connected</option>
-            <option value="stale">State: Sync stale</option>
-            <option value="access_lost">State: Access lost</option>
-            <option value="not_connected">State: Setup</option>
-          </select>
-          {viewMode === 'connected' || viewMode === 'stale' ? (
-            <Button variant="danger" onClick={handleDisconnect} disabled={busy}>
-              Disconnect repo
-            </Button>
-          ) : null}
-        </div>
+        {isLeader && (status === 'connected' || status === 'sync_error') ? (
+          <Button variant="danger" onClick={handleDisconnect} disabled={busy}>
+            Disconnect repo
+          </Button>
+        ) : null}
       </div>
 
       {feedback ? <NoticeBanner tone={feedback.tone}>{feedback.text}</NoticeBanner> : null}
 
-      {viewMode === 'stale' ? (
-        <div className="state-alert-box state-alert-stale" role="status">
-          GitHub rate limit delayed the hourly sync. Data below is from 4 hours ago (Dec 20, 1:12 PM).
-        </div>
-      ) : null}
-
-      {viewMode === 'not_connected' ? (
+      {loading ? (
+        <p className="panel-description">Loading GitHub activity...</p>
+      ) : status === 'not_connected' ? (
         <section className="panel panel-padded" style={{ maxWidth: 460 }}>
           <StatusBadge tone="todo">Not connected</StatusBadge>
           <h2 className="panel-title">Connect a GitHub repository</h2>
@@ -137,55 +158,67 @@ export function GitHubPage({ workspaceId }) {
             Connect one repository per workspace to view attributed commits and pull requests
             alongside progress updates. Read-only Contents and Pull requests access.
           </p>
-          <label className="sr-only" htmlFor="repo-full-name">Repository name</label>
-          <input
-            id="repo-full-name"
-            type="text"
-            className="field-input"
-            placeholder="owner/repository"
-            value={repoInput}
-            onChange={(e) => setRepoInput(e.target.value)}
-          />
-          <Button fullWidth onClick={handleConnect} disabled={busy}>
-            Authorize GitHub App
-          </Button>
+          {isLeader ? (
+            <>
+              <label className="sr-only" htmlFor="repo-full-name">Repository name</label>
+              <input
+                id="repo-full-name"
+                type="text"
+                className="field-input"
+                placeholder="owner/repository"
+                value={repoInput}
+                onChange={(e) => setRepoInput(e.target.value)}
+              />
+              <Button fullWidth onClick={handleConnect} disabled={busy}>
+                Authorize GitHub App
+              </Button>
+            </>
+          ) : (
+            <p className="field-helper">Ask your workspace leader to connect the team repository.</p>
+          )}
         </section>
-      ) : null}
-
-      {viewMode === 'access_lost' ? (
+      ) : status === 'access_lost' ? (
         <section className="panel panel-padded" style={{ maxWidth: 460 }}>
           <StatusBadge tone="access_lost">Access lost</StatusBadge>
           <h2 className="panel-title">Repository access was removed</h2>
           <div className="state-alert-box state-alert-error" role="alert">
             Imported activity is hidden because the GitHub App no longer has access to{' '}
-            {PREVIEW_WORKSPACE.githubRepo}.
+            {activityState.repository}.
           </div>
-          <p className="panel-description">
-            Re-authorize the repository connection to resume hourly syncing.
-          </p>
-          <Button fullWidth onClick={() => setViewMode('connected')}>
-            Reconnect repository
-          </Button>
+          {isLeader ? (
+            <Button fullWidth onClick={handleDisconnect} disabled={busy}>
+              Reset connection
+            </Button>
+          ) : null}
         </section>
-      ) : null}
-
-      {viewMode === 'connected' || viewMode === 'stale' ? (
+      ) : (
         <>
+          {status === 'sync_error' ? (
+            <div className="state-alert-box state-alert-stale" role="status">
+              Showing last successful snapshot while the next scheduled sync retries.
+            </div>
+          ) : null}
+
           <div className="filter-bar">
             <p className="panel-description">
               Kept separate from teammate progress notes. Showing verified GitHub accounts only.
             </p>
-            <label className="sr-only" htmlFor="gh-member-filter">Filter by member</label>
-            <select
-              id="gh-member-filter"
-              className="filter-select"
-              value={memberFilter}
-              onChange={(e) => setMemberFilter(e.target.value)}
-            >
-              {MEMBERS.map((m) => (
-                <option key={m.id} value={m.id}>{m.label}</option>
-              ))}
-            </select>
+            {isLeader ? (
+              <>
+                <label className="sr-only" htmlFor="gh-member-filter">Filter by member</label>
+                <select
+                  id="gh-member-filter"
+                  className="filter-select"
+                  value={memberFilter}
+                  onChange={(e) => setMemberFilter(e.target.value)}
+                >
+                  <option value="">Member: All linked</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>{m.name}</option>
+                  ))}
+                </select>
+              </>
+            ) : null}
           </div>
 
           <div className="github-grid">
@@ -194,15 +227,21 @@ export function GitHubPage({ workspaceId }) {
                 <h2 className="panel-title">Pull requests</h2>
                 <span className="panel-meta tabular-nums">{prs.length} shown</span>
               </div>
-              {prs.map((pr) => (
-                <div key={pr.id} className="list-row">
-                  <div className="list-row-top">
-                    <span className="workspace-name" style={{ fontSize: 14 }}>{pr.title}</span>
-                    <StatusBadge tone={pr.tone}>{pr.state}</StatusBadge>
+              {prs.length === 0 ? (
+                <div className="list-row"><p className="panel-description">No attributed pull requests yet.</p></div>
+              ) : (
+                prs.map((pr) => (
+                  <div key={pr.external_id} className="list-row">
+                    <div className="list-row-top">
+                      <span className="workspace-name" style={{ fontSize: 14 }}>{pr.title || `PR #${pr.external_id}`}</span>
+                      <StatusBadge tone={pr.state === 'merged' ? 'done' : pr.state === 'open' ? 'in_progress' : 'todo'}>
+                        {pr.state || 'Synced'}
+                      </StatusBadge>
+                    </div>
+                    <p className="field-helper">@{pr.github_login} · {formatShortDate(pr.occurred_at)}</p>
                   </div>
-                  <p className="field-helper">{pr.author} · {pr.when}</p>
-                </div>
-              ))}
+                ))
+              )}
             </section>
 
             <section className="panel" aria-label="Commits on default branch">
@@ -210,19 +249,23 @@ export function GitHubPage({ workspaceId }) {
                 <h2 className="panel-title">Commits (default branch)</h2>
                 <span className="panel-meta tabular-nums">{commits.length} shown</span>
               </div>
-              {commits.map((commit) => (
-                <div key={commit.sha} className="list-row list-row-inline">
-                  <div className="workspace-meta" style={{ gap: 4 }}>
-                    <span className="workspace-name" style={{ fontSize: 14 }}>{commit.message}</span>
-                    <span className="field-helper">{commit.author} · {commit.when}</span>
+              {commits.length === 0 ? (
+                <div className="list-row"><p className="panel-description">No attributed commits yet.</p></div>
+              ) : (
+                commits.map((commit) => (
+                  <div key={commit.external_id} className="list-row list-row-inline">
+                    <div className="workspace-meta" style={{ gap: 4 }}>
+                      <span className="workspace-name" style={{ fontSize: 14 }}>{commit.title || 'Commit'}</span>
+                      <span className="field-helper">@{commit.github_login} · {formatShortDate(commit.occurred_at)}</span>
+                    </div>
+                    <span className="sha-pill">{String(commit.external_id).slice(0, 7)}</span>
                   </div>
-                  <span className="sha-pill">{commit.sha}</span>
-                </div>
-              ))}
+                ))
+              )}
             </section>
           </div>
         </>
-      ) : null}
+      )}
     </WorkspaceShell>
   )
 }

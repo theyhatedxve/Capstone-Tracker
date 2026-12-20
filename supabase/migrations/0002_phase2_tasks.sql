@@ -307,3 +307,6 @@ begin
   return jsonb_build_object('id', v_task.id, 'status', v_task.status, 'version', v_task.version);
 end;
 $$;
+
+grant select on public.tasks, public.task_updates, public.task_reviews to authenticated;
+notify pgrst, 'reload schema';

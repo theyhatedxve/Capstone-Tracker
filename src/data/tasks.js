@@ -57,6 +57,35 @@ export async function submitTaskReview({ workspaceId, taskId, expectedVersion, n
   })
 }
 
+export async function getTaskById({ workspaceId, taskId, accessToken }) {
+  const params = new URLSearchParams({
+    workspace_id: `eq.${workspaceId}`,
+    id: `eq.${taskId}`,
+    select: 'id,workspace_id,assignee_user_id,title,description,due_on,status,version,created_at,updated_at',
+  })
+  const rows = await supabaseRequest(`/rest/v1/tasks?${params.toString()}`, { token: accessToken })
+  return rows?.[0] || null
+}
+
+export async function listTaskTimeline({ workspaceId, taskId, accessToken }) {
+  const params = new URLSearchParams({
+    workspace_id: `eq.${workspaceId}`,
+    task_id: `eq.${taskId}`,
+    order: 'created_at.desc',
+  })
+  const [updates, reviews] = await Promise.all([
+    supabaseRequest(
+      `/rest/v1/task_updates?${params.toString()}&select=id,author_user_id,kind,note,blocker,created_at`,
+      { token: accessToken },
+    ),
+    supabaseRequest(
+      `/rest/v1/task_reviews?${params.toString()}&select=id,reviewer_user_id,decision,feedback,created_at`,
+      { token: accessToken },
+    ),
+  ])
+  return { updates: updates || [], reviews: reviews || [] }
+}
+
 export async function reviewTask({ workspaceId, taskId, expectedVersion, decision, feedback, accessToken }) {
   return supabaseRequest('/rest/v1/rpc/review_task', {
     method: 'POST',

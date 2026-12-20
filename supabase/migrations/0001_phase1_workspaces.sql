@@ -75,6 +75,14 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+-- Backfill profiles for users who signed up before this migration ran.
+insert into public.profiles (id, display_name)
+select
+  u.id,
+  left(coalesce(nullif(btrim(u.raw_user_meta_data ->> 'display_name'), ''), split_part(u.email, '@', 1)), 80)
+from auth.users u
+on conflict (id) do nothing;
+
 -- Helper predicates for RLS.
 create or replace function public.is_workspace_member(p_workspace_id uuid)
 returns boolean
@@ -293,3 +301,6 @@ begin
   return v_inv.workspace_id;
 end;
 $$;
+
+grant select on public.profiles, public.workspaces, public.workspace_members to authenticated;
+notify pgrst, 'reload schema';

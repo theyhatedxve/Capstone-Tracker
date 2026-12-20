@@ -1,22 +1,54 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
-import { PREVIEW_MEMBERS, PREVIEW_WORKSPACE } from '../data/previewData.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
-import { issueInvitation, revokeInvitation } from '../data/workspaces.js'
+import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
+import { issueInvitation, readInvitationStatus, revokeInvitation } from '../data/workspaces.js'
 
 export function MembersPage({ workspaceId }) {
-  const { accessToken, displayName, navigate } = useSession()
-  const [inviteCode, setInviteCode] = useState(PREVIEW_WORKSPACE.inviteCode)
-  const [inviteExpires, setInviteExpires] = useState(PREVIEW_WORKSPACE.inviteExpires)
-  const [inviteActive, setInviteActive] = useState(true)
+  const { user, accessToken, displayName, navigate } = useSession()
+  const [workspace, setWorkspace] = useState(null)
+  const [members, setMembers] = useState([])
+  const [isLeader, setIsLeader] = useState(false)
+  const [inviteActive, setInviteActive] = useState(false)
+  const [inviteExpires, setInviteExpires] = useState('')
+  const [issuedCode, setIssuedCode] = useState('')
+  const [loading, setLoading] = useState(isSupabaseConfigured)
   const [feedback, setFeedback] = useState(null)
   const [busy, setBusy] = useState(false)
 
-  const inviteLink = `${window.location.origin}/join#invite=${inviteCode}`
+  useEffect(() => {
+    if (!isSupabaseConfigured || !accessToken) return
+    let active = true
+    loadWorkspaceBundle({ workspaceId, userId: user?.id, accessToken })
+      .then(async (bundle) => {
+        if (!active) return
+        setWorkspace(bundle.workspace)
+        setMembers(bundle.members)
+        setIsLeader(bundle.isLeader)
+        if (bundle.isLeader) {
+          const status = await readInvitationStatus({ workspaceId, accessToken }).catch(() => null)
+          if (active && status) {
+            setInviteActive(Boolean(status.active))
+            setInviteExpires(status.expires_at ? formatShortDate(status.expires_at) : '')
+          }
+        }
+      })
+      .catch((error) => {
+        if (active) setFeedback({ tone: 'error', text: error.message })
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [workspaceId, user?.id, accessToken])
+
+  const inviteLink = issuedCode ? `${window.location.origin}/join#invite=${issuedCode}` : ''
 
   async function copyText(value, label) {
     try {
@@ -27,20 +59,18 @@ export function MembersPage({ workspaceId }) {
     }
   }
 
-  async function handleReplaceInvite() {
+  async function handleIssueInvite() {
     setBusy(true)
     setFeedback(null)
     try {
-      if (isSupabaseConfigured) {
-        const result = await issueInvitation({ workspaceId, accessToken })
-        setInviteCode(result.code)
-        setInviteExpires(new Date(result.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))
-      } else {
-        const suffix = Math.random().toString(36).slice(2, 6).toUpperCase()
-        setInviteCode(`CAP-${suffix}-92QM`)
-      }
+      const result = await issueInvitation({ workspaceId, accessToken })
+      setIssuedCode(result.code)
       setInviteActive(true)
-      setFeedback({ tone: 'success', text: 'New invitation issued. Previous link and code are revoked.' })
+      setInviteExpires(formatShortDate(result.expires_at))
+      setFeedback({
+        tone: 'success',
+        text: 'New invitation issued. Copy it now — the raw code is shown only when generated.',
+      })
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
     } finally {
@@ -52,10 +82,10 @@ export function MembersPage({ workspaceId }) {
     setBusy(true)
     setFeedback(null)
     try {
-      if (isSupabaseConfigured) {
-        await revokeInvitation({ workspaceId, accessToken })
-      }
+      await revokeInvitation({ workspaceId, accessToken })
       setInviteActive(false)
+      setIssuedCode('')
+      setInviteExpires('')
       setFeedback({ tone: 'info', text: 'Invitation revoked. Teammates can no longer join with it.' })
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
@@ -67,10 +97,10 @@ export function MembersPage({ workspaceId }) {
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
-      workspaceName={PREVIEW_WORKSPACE.name}
-      roleLabel="Leader"
+      workspaceName={workspace?.name || (loading ? 'Loading...' : 'Workspace')}
+      roleLabel={isLeader ? 'Leader' : 'Teammate'}
       activeSection="members"
-      displayName={displayName || 'Maya Santos'}
+      displayName={displayName}
       onNavigate={navigate}
     >
       <div className="app-header">
@@ -78,9 +108,11 @@ export function MembersPage({ workspaceId }) {
           <h1 className="page-title">Members</h1>
           <p className="page-subtitle">Manage workspace roster and share a reusable invitation.</p>
         </div>
-        <Button onClick={handleReplaceInvite} disabled={busy}>
-          {inviteActive ? 'Replace invite' : 'Generate invite'}
-        </Button>
+        {isLeader ? (
+          <Button onClick={handleIssueInvite} disabled={busy}>
+            {inviteActive ? 'Replace invite' : 'Generate invite'}
+          </Button>
+        ) : null}
       </div>
 
       {feedback ? <NoticeBanner tone={feedback.tone}>{feedback.text}</NoticeBanner> : null}
@@ -89,81 +121,85 @@ export function MembersPage({ workspaceId }) {
         <section className="panel" aria-label="Workspace roster">
           <div className="panel-header">
             <h2 className="panel-title">Workspace roster</h2>
-            <span className="panel-meta tabular-nums">{PREVIEW_MEMBERS.length} active members</span>
+            <span className="panel-meta tabular-nums">{members.length} active {members.length === 1 ? 'member' : 'members'}</span>
           </div>
-          {PREVIEW_MEMBERS.map((member) => (
-            <div key={member.id} className="list-row list-row-inline">
-              <div className="assignee-cell" style={{ gap: 12 }}>
-                <span className="avatar" aria-hidden="true">{member.initials}</span>
-                <div className="workspace-meta" style={{ gap: 2 }}>
-                  <div className="workspace-title-row" style={{ gap: 8 }}>
-                    <span className="workspace-name" style={{ fontSize: 15 }}>{member.name}</span>
-                    <StatusBadge tone={member.role}>
-                      {member.role === 'leader' ? 'Leader' : 'Teammate'}
-                    </StatusBadge>
+          {loading ? (
+            <div className="list-row"><p className="panel-description">Loading roster...</p></div>
+          ) : members.length === 0 ? (
+            <div className="list-row"><p className="panel-description">No members found.</p></div>
+          ) : (
+            members.map((member) => (
+              <div key={member.id} className="list-row list-row-inline">
+                <div className="assignee-cell" style={{ gap: 12 }}>
+                  <span className="avatar" aria-hidden="true">{member.initials}</span>
+                  <div className="workspace-meta" style={{ gap: 2 }}>
+                    <div className="workspace-title-row" style={{ gap: 8 }}>
+                      <span className="workspace-name" style={{ fontSize: 15 }}>{member.name}</span>
+                      <StatusBadge tone={member.role}>
+                        {member.role === 'leader' ? 'Leader' : 'Teammate'}
+                      </StatusBadge>
+                    </div>
+                    <p className="field-helper">Joined {member.joined}</p>
                   </div>
-                  <p
-                    className="field-helper"
-                    style={member.github ? undefined : { color: 'var(--color-attention-text)' }}
-                  >
-                    {member.github ? `GitHub: ${member.github}` : 'GitHub not linked'} · Joined {member.joined}
-                  </p>
                 </div>
               </div>
-            </div>
-          ))}
+            ))
+          )}
         </section>
 
-        <section className="panel panel-padded" aria-label="Active invitation">
-          <div className="list-row-top">
-            <h2 className="panel-title">Active invitation</h2>
-            {inviteActive ? (
-              <StatusBadge tone="done">
-                <span className="badge-with-dot" style={{ display: 'inline-flex', alignItems: 'center' }}>
-                  <span className="status-dot" aria-hidden="true" /> Expires {inviteExpires}
-                </span>
+        {isLeader ? (
+          <section className="panel panel-padded" aria-label="Active invitation">
+            <div className="list-row-top">
+              <h2 className="panel-title">Active invitation</h2>
+              <StatusBadge tone={inviteActive ? 'done' : 'todo'}>
+                {inviteActive ? `Expires ${inviteExpires}` : 'None active'}
               </StatusBadge>
+            </div>
+            <p className="field-helper">
+              Share either the link or the join code. Generating a replacement immediately revokes
+              the older invitation.
+            </p>
+
+            {issuedCode ? (
+              <>
+                <div className="field">
+                  <span className="field-label" style={{ fontSize: 13 }}>Invite link</span>
+                  <div className="inline-form-row">
+                    <span className="invite-readonly" title={inviteLink}>{inviteLink}</span>
+                    <Button variant="secondary" onClick={() => copyText(inviteLink, 'Invite link')}>
+                      Copy link
+                    </Button>
+                  </div>
+                </div>
+                <div className="field">
+                  <span className="field-label" style={{ fontSize: 13 }}>Join code</span>
+                  <div className="inline-form-row">
+                    <span className="invite-readonly invite-code-value">{issuedCode}</span>
+                    <Button variant="secondary" onClick={() => copyText(issuedCode, 'Join code')}>
+                      Copy code
+                    </Button>
+                  </div>
+                </div>
+              </>
+            ) : inviteActive ? (
+              <p className="panel-description">
+                An invitation is active until {inviteExpires}. For security, raw codes are only shown when generated — select <strong>Replace invite</strong> to generate a new link and code.
+              </p>
             ) : (
-              <StatusBadge tone="todo">Revoked</StatusBadge>
+              <p className="panel-description">
+                No active invitation. Select <strong>Generate invite</strong> to create a 7-day link and code.
+              </p>
             )}
-          </div>
-          <p className="field-helper">
-            Share either the link or the join code. Generating a replacement immediately revokes
-            the older invitation.
-          </p>
 
-          {inviteActive ? (
-            <>
-              <div className="field">
-                <span className="field-label" style={{ fontSize: 13 }}>Invite link</span>
-                <div className="inline-form-row">
-                  <span className="invite-readonly" title={inviteLink}>{inviteLink}</span>
-                  <Button variant="secondary" onClick={() => copyText(inviteLink, 'Invite link')}>
-                    Copy link
-                  </Button>
-                </div>
-              </div>
-
-              <div className="field">
-                <span className="field-label" style={{ fontSize: 13 }}>Join code</span>
-                <div className="inline-form-row">
-                  <span className="invite-readonly invite-code-value">{inviteCode}</span>
-                  <Button variant="secondary" onClick={() => copyText(inviteCode, 'Join code')}>
-                    Copy code
-                  </Button>
-                </div>
-              </div>
-
+            {inviteActive ? (
               <div>
                 <Button variant="danger" onClick={handleRevokeInvite} disabled={busy}>
                   Revoke invite
                 </Button>
               </div>
-            </>
-          ) : (
-            <p className="panel-description">No active invitation. Select Generate invite to create a new 7-day link and code.</p>
-          )}
-        </section>
+            ) : null}
+          </section>
+        ) : null}
       </div>
     </WorkspaceShell>
   )
