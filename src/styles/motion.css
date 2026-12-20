@@ -110,6 +110,19 @@ html {
   transform: translateX(-2px);
 }
 
+.btn-back {
+  margin-bottom: var(--space-3);
+}
+
+.btn-back-arrow {
+  display: inline-block;
+  transition: transform 180ms var(--ease-spring);
+}
+
+.btn-back:hover:not(:disabled) .btn-back-arrow {
+  transform: translateX(-3px);
+}
+
 /* Filter pills */
 .filter-pill {
   transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-press);
