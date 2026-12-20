@@ -5,6 +5,7 @@ import { InputField } from '../components/InputField.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { TopBar } from '../components/TopBar.jsx'
+import { requestEmailChange, requestPasswordReset } from '../data/auth.js'
 import { startGitHubAuthorization, unlinkGitHubIdentity } from '../data/github.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
 import { loadUserGitHubIdentity, updateDisplayName } from '../data/workspaceData.js'
@@ -12,6 +13,7 @@ import { loadUserGitHubIdentity, updateDisplayName } from '../data/workspaceData
 export function AccountPage() {
   const { user, accessToken, displayName, setSession, session, navigate, signOut } = useSession()
   const [nameInput, setNameInput] = useState(displayName)
+  const [newEmail, setNewEmail] = useState('')
   const [identity, setIdentity] = useState(null)
   const [feedback, setFeedback] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -50,6 +52,53 @@ export function AccountPage() {
         })
       }
       setFeedback({ tone: 'success', text: `Display name saved as "${trimmed}".` })
+    } catch (error) {
+      setFeedback({ tone: 'error', text: error.message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleChangeEmail(event) {
+    event.preventDefault()
+    const trimmed = newEmail.trim()
+    if (!trimmed || !trimmed.includes('@')) {
+      setFeedback({ tone: 'error', text: 'Enter a valid new email address.' })
+      return
+    }
+    if (trimmed.toLowerCase() === String(user?.email || '').toLowerCase()) {
+      setFeedback({ tone: 'error', text: 'Enter an email address different from your current one.' })
+      return
+    }
+    setBusy(true)
+    setFeedback(null)
+    try {
+      await requestEmailChange({ email: trimmed, accessToken })
+      setNewEmail('')
+      setFeedback({
+        tone: 'success',
+        text: `Confirmation link sent to ${trimmed}. Open it to finish changing your email address.`,
+      })
+    } catch (error) {
+      setFeedback({ tone: 'error', text: error.message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleSendPasswordReset() {
+    if (!user?.email) {
+      setFeedback({ tone: 'error', text: 'No email address is linked to this session.' })
+      return
+    }
+    setBusy(true)
+    setFeedback(null)
+    try {
+      await requestPasswordReset(user.email)
+      setFeedback({
+        tone: 'success',
+        text: `Password reset link sent to ${user.email}. Check your inbox to set a new password.`,
+      })
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
     } finally {
@@ -122,6 +171,45 @@ export function AccountPage() {
                 <Button type="submit" disabled={busy}>Save display name</Button>
               </div>
             </form>
+
+            <form className="panel panel-padded" onSubmit={handleChangeEmail}>
+              <h2 className="panel-title">Email address</h2>
+              <p className="panel-description">
+                Current email: <strong>{user?.email || 'Not signed in'}</strong>. Supabase will
+                send a confirmation link before updating your email.
+              </p>
+              <InputField
+                id="account-new-email"
+                label="New email address"
+                type="email"
+                autoComplete="email"
+                placeholder="new.email@university.edu"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+              />
+              <div>
+                <Button type="submit" variant="secondary" disabled={busy}>
+                  Change email
+                </Button>
+              </div>
+            </form>
+
+            <section className="panel panel-padded" aria-label="Password">
+              <h2 className="panel-title">Password</h2>
+              <p className="panel-description">
+                We will email a password reset link to{' '}
+                <strong>{user?.email || 'your account email'}</strong>.
+              </p>
+              <div>
+                <Button
+                  variant="secondary"
+                  onClick={handleSendPasswordReset}
+                  disabled={busy || !user?.email}
+                >
+                  Send password reset email
+                </Button>
+              </div>
+            </section>
 
             <section className="panel panel-padded" aria-label="GitHub identity">
               <div className="list-row-top">

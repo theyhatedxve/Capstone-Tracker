@@ -96,6 +96,15 @@ export async function updateUserPassword({ password, accessToken }) {
   })
 }
 
+export async function requestEmailChange({ email, accessToken }) {
+  const redirectTo = `${window.location.origin}/auth/confirm`
+  await supabaseRequest(`/auth/v1/user?redirect_to=${encodeURIComponent(redirectTo)}`, {
+    method: 'PUT',
+    token: accessToken,
+    body: { email: email.trim() },
+  })
+}
+
 export async function signOutSession(accessToken) {
   if (isSupabaseConfigured && accessToken) {
     try {
