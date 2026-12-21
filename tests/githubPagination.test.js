@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { syncSingleRepo } from '../supabase/functions/github-sync/syncRepository.ts'
+import { syncFixture } from './fixtures/githubSync.js'
 
 function page(rows, next) {
   const headers = next ? { Link: `<https://api.github.com/repositories/42/items?page=${next}>; rel="next"` } : {}
@@ -16,12 +16,7 @@ function pull(number, updated = new Date().toISOString()) {
 }
 
 function setup(t, respond) {
-  const repo = {
-    id: 'repo', owner: 'team', name: 'project', installation_id: 42,
-    status: 'connected', next_sync_at: new Date(0).toISOString(), last_synced_at: 'previous',
-  }
   const requests = []
-  const writes = []
   t.mock.method(globalThis, 'fetch', async url => {
     const { pathname, searchParams } = new URL(url)
     const endpoint = pathname.split('/').at(-1)
@@ -29,27 +24,7 @@ function setup(t, respond) {
     requests.push({ endpoint, searchParams })
     return respond(endpoint, Number(searchParams.get('page') || 1))
   })
-  const admin = {
-    from(table) {
-      return {
-        update(changes) {
-          assert.equal(table, 'github_repositories')
-          Object.assign(repo, changes)
-          return this
-        },
-        eq() { return this },
-        or() { return this },
-        select() { return this },
-        maybeSingle() { return { data: { id: repo.id } } },
-        upsert(rows) {
-          assert.equal(table, 'github_contributions')
-          writes.push(...rows)
-          return { error: null }
-        },
-      }
-    },
-  }
-  return { requests, writes, repo, run: () => syncSingleRepo(admin, 'fixture', { ...repo }) }
+  return { requests, ...syncFixture() }
 }
 
 test('sync imports 205 commits and 101 pull requests, including closed PRs, without duplicates', async t => {

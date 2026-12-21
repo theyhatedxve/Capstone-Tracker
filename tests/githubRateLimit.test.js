@@ -1,13 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { syncSingleRepo } from '../supabase/functions/github-sync/syncRepository.ts'
+import { syncFixture } from './fixtures/githubSync.js'
 
 function fixture(t, responses, installationId = 12) {
-  const repo = {
-    id: 'repo', owner: 'team', name: 'project', installation_id: installationId,
-    status: 'connected', next_sync_at: new Date(0).toISOString(), last_synced_at: 'previous',
-  }
-  let deleted = false
   const fetch = t.mock.method(globalThis, 'fetch', async url => {
     const endpoint = new URL(url).pathname.split('/').at(-1)
     if (responses[endpoint]) return responses[endpoint]
@@ -15,37 +10,16 @@ function fixture(t, responses, installationId = 12) {
     if (endpoint === 'installation') return Response.json({ id: 12 })
     return Response.json([])
   })
-  const db = {
-    from(table) {
-      return {
-        update(changes) {
-          assert.equal(table, 'github_repositories')
-          Object.assign(repo, changes)
-          return this
-        },
-        delete() {
-          assert.equal(table, 'github_contributions')
-          deleted = true
-          return this
-        },
-        eq() { return this },
-        or() { return this },
-        select() { return this },
-        maybeSingle() { return { data: { id: repo.id } } },
-      }
-    },
-  }
+  const state = syncFixture(installationId)
   return {
-    run: () => syncSingleRepo(db, 'fixture', { ...repo }),
-    repo,
+    ...state,
     fetch,
     assertPreserved() {
-      assert.equal(deleted, false)
-      assert.equal(repo.status, 'sync_error')
-      assert.equal(repo.last_synced_at, 'previous')
-      assert.equal(repo.lease_until, null)
+      assert.equal(state.deleted(), false)
+      assert.equal(state.repo.status, 'sync_error')
+      assert.equal(state.repo.last_synced_at, 'previous')
+      assert.equal(state.repo.lease_until, null)
     },
-    deleted: () => deleted,
   }
 }
 

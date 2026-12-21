@@ -78,5 +78,11 @@ Deno.serve(async (req: Request) => {
     results.push(await syncSingleRepo(admin, appJwt, repo))
   }
 
+  const writeFailed = results.some(result =>
+    'error' in result && (result.error === 'claim_failed' || result.error === 'sync_state_failed')
+  )
+  if (writeFailed) {
+    return json(500, { error: 'sync_write_failed', message: 'Could not save GitHub sync results. Try again later.', results })
+  }
   return json(200, { processed: results.length, results })
 })
