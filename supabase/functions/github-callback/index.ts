@@ -7,6 +7,9 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 const GITHUB_APP_ID = Deno.env.get('GITHUB_APP_ID') ?? ''
 const GITHUB_APP_PRIVATE_KEY = Deno.env.get('GITHUB_APP_PRIVATE_KEY') ?? ''
+const GITHUB_APP_INSTALL_URL = (
+  Deno.env.get('GITHUB_APP_INSTALL_URL') ?? 'https://github.com/apps/capstone-tracker-dev/installations/new'
+).trim()
 const CLIENT_ID = Deno.env.get('GITHUB_APP_CLIENT_ID') ?? ''
 const CLIENT_SECRET = Deno.env.get('GITHUB_APP_CLIENT_SECRET') ?? ''
 const APP_ORIGIN = (Deno.env.get('APP_ORIGIN') ?? 'http://localhost:5173').replace(/\/+$/, '')
@@ -94,11 +97,16 @@ Deno.serve(async (req: Request) => {
 
   const [owner, name] = String(repo.full_name).split('/')
   let installationId = 0
+  let needsInstallRedirect = false
   if (GITHUB_APP_ID && GITHUB_APP_PRIVATE_KEY) {
     try {
       const appJwt = await createAppJwt(GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY)
       const lookup = await lookupRepoInstallationId(appJwt, owner, name)
-      if (lookup.ok) installationId = lookup.installationId
+      if (lookup.ok) {
+        installationId = lookup.installationId
+      } else if (lookup.status === 404) {
+        needsInstallRedirect = true
+      }
     } catch {
       // Leave 0 so github-sync can retry installation lookup on first sync.
     }
@@ -119,6 +127,10 @@ Deno.serve(async (req: Request) => {
     { onConflict: 'workspace_id' },
   )
   if (saveErr) return redirect(`/workspaces/${workspaceId}/github?status=error`)
+
+  if (needsInstallRedirect) {
+    return Response.redirect(GITHUB_APP_INSTALL_URL, 302)
+  }
 
   return redirect(`/workspaces/${workspaceId}/github?status=connected`)
 })
