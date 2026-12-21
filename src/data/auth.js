@@ -121,3 +121,14 @@ export async function signOutSession(accessToken) {
   }
   saveSession(null)
 }
+
+export async function deleteMyAccount(accessToken) {
+  if (isSupabaseConfigured) {
+    await supabaseRequest('/rest/v1/rpc/delete_my_account', {
+      method: 'POST',
+      token: accessToken,
+      body: {},
+    })
+  }
+  saveSession(null)
+}

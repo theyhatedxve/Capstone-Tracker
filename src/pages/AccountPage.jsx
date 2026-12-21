@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { AboutSection, AppFooter } from '../components/AppFooter.jsx'
 import { Button } from '../components/Button.jsx'
+import { DeleteAccountSection } from '../components/DeleteAccountSection.jsx'
 import { InputField } from '../components/InputField.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
@@ -256,6 +257,7 @@ export function AccountPage() {
                 Sign out
               </Button>
             </section>
+            <DeleteAccountSection />
             <AboutSection />
           </div>
         </div>
