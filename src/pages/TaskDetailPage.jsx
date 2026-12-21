@@ -5,9 +5,11 @@ import { SkeletonTaskDetail } from '../components/LoadingSkeleton.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { ReturnFeedbackDialog } from '../components/ReturnFeedbackDialog.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
+import { TaskProofSection } from '../components/TaskProofSection.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
 import { STATUS_LABELS } from '../data/previewData.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
+import { listTaskAttachments, MAX_FILES_PER_UPLOAD, uploadTaskProofFiles } from '../data/taskFiles.js'
 import {
   getTaskById,
   listTaskTimeline,
@@ -32,6 +34,8 @@ export function TaskDetailPage({ workspaceId, taskId }) {
   const [isLeader, setIsLeader] = useState(false)
   const [task, setTask] = useState(null)
   const [timeline, setTimeline] = useState([])
+  const [attachments, setAttachments] = useState([])
+  const [proofFiles, setProofFiles] = useState([])
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [returnOpen, setReturnOpen] = useState(false)
   const [note, setNote] = useState('')
@@ -40,10 +44,11 @@ export function TaskDetailPage({ workspaceId, taskId }) {
   const [busy, setBusy] = useState(false)
 
   async function refresh() {
-    const [bundle, taskRow, hist] = await Promise.all([
+    const [bundle, taskRow, hist, files] = await Promise.all([
       loadWorkspaceBundle({ workspaceId, userId: user?.id, accessToken }),
       getTaskById({ workspaceId, taskId, accessToken }),
       listTaskTimeline({ workspaceId, taskId, accessToken }),
+      listTaskAttachments({ workspaceId, taskId, accessToken }),
     ])
     const memberMap = Object.fromEntries(bundle.members.map((m) => [m.id, m]))
     const entries = [
@@ -73,6 +78,7 @@ export function TaskDetailPage({ workspaceId, taskId }) {
     setIsLeader(bundle.isLeader)
     setTask(taskRow)
     setTimeline(entries)
+    setAttachments(files)
   }
 
   useEffect(() => {
@@ -125,10 +131,24 @@ export function TaskDetailPage({ workspaceId, taskId }) {
       setFeedback({ tone: 'error', text: 'Write a progress note before posting.' })
       return
     }
+    if (asSubmission && proofFiles.length === 0 && attachments.length === 0) {
+      setFeedback({
+        tone: 'error',
+        text: `Upload 1 to ${MAX_FILES_PER_UPLOAD} proof files (document or image) before submitting for review.`,
+      })
+      return
+    }
+    if (proofFiles.length > MAX_FILES_PER_UPLOAD) {
+      setFeedback({ tone: 'error', text: `You can only upload up to ${MAX_FILES_PER_UPLOAD} files per upload.` })
+      return
+    }
     setBusy(true)
     setFeedback(null)
     try {
       if (asSubmission) {
+        if (proofFiles.length > 0) {
+          await uploadTaskProofFiles({ workspaceId, taskId, files: proofFiles, uploadBatch: 1, accessToken })
+        }
         await submitTaskReview({
           workspaceId,
           taskId,
@@ -148,6 +168,7 @@ export function TaskDetailPage({ workspaceId, taskId }) {
       }
       setNote('')
       setBlocker('')
+      setProofFiles([])
       await refresh()
       setFeedback({
         tone: 'success',
@@ -262,16 +283,54 @@ export function TaskDetailPage({ workspaceId, taskId }) {
                       onChange={(e) => setBlocker(e.target.value)}
                     />
                   </div>
+                  <div className="field">
+                    <label className="field-label" htmlFor="task-proof-files">
+                      Proof files (required to submit, max {MAX_FILES_PER_UPLOAD})
+                    </label>
+                    <input
+                      id="task-proof-files"
+                      type="file"
+                      multiple
+                      accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip"
+                      className="field-input"
+                      onChange={(e) => {
+                        const picked = Array.from(e.target.files || [])
+                        if (picked.length > MAX_FILES_PER_UPLOAD) {
+                          setFeedback({
+                            tone: 'error',
+                            text: `Only ${MAX_FILES_PER_UPLOAD} files allowed per upload. Selected the first ${MAX_FILES_PER_UPLOAD}.`,
+                          })
+                        }
+                        setProofFiles(picked.slice(0, MAX_FILES_PER_UPLOAD))
+                      }}
+                    />
+                    <p className="field-helper">
+                      {proofFiles.length > 0
+                        ? `Selected: ${proofFiles.map((f) => f.name).join(', ')}`
+                        : 'Upload a document or image showing your completed work (max 10 MB each).'}
+                    </p>
+                  </div>
                   <div className="app-header-actions">
                     <Button variant="secondary" onClick={() => handlePost(false)} disabled={busy}>
                       Post update
                     </Button>
                     <Button onClick={() => handlePost(true)} disabled={busy}>
-                      Submit for review
+                      {busy ? 'Submitting...' : 'Submit for review'}
                     </Button>
                   </div>
                 </section>
               ) : null}
+
+              <TaskProofSection
+                workspaceId={workspaceId}
+                task={task}
+                attachments={attachments}
+                isLeader={isLeader}
+                isAssignee={isAssignee}
+                accessToken={accessToken}
+                onChanged={refresh}
+                onFeedback={setFeedback}
+              />
             </div>
 
             <section className="panel" aria-label="Progress timeline">
