@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { getRecoveryTokenFromHash } from '../app/router.js'
+import { getAuthErrorFromHash, getRecoveryTokenFromHash } from '../app/router.js'
 import { useSession } from '../app/useSession.js'
 import { BrandMark } from '../components/BrandMark.jsx'
 import { Button } from '../components/Button.jsx'
@@ -9,7 +9,8 @@ import { requestPasswordReset, updateUserPassword } from '../data/auth.js'
 
 export function ResetPasswordPage() {
   const { accessToken, navigate } = useSession()
-  const recoveryToken = getRecoveryTokenFromHash() || accessToken
+  const hashError = getAuthErrorFromHash()
+  const recoveryToken = hashError ? '' : getRecoveryTokenFromHash() || accessToken
   const hasRecoverySession = Boolean(recoveryToken)
 
   const [email, setEmail] = useState('')
@@ -17,7 +18,7 @@ export function ResetPasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [status, setStatus] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(hashError)
   const [submitting, setSubmitting] = useState(false)
 
   async function handleRequestReset(event) {

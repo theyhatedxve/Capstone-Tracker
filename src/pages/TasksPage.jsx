@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
+import { SkeletonTableRows } from '../components/LoadingSkeleton.jsx'
 import { NewTaskDialog } from '../components/NewTaskDialog.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
@@ -148,7 +149,7 @@ export function TasksPage({ workspaceId }) {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={4}>Loading tasks...</td></tr>
+              <SkeletonTableRows count={4} />
             ) : filtered.length === 0 ? (
               <tr><td colSpan={4}>No tasks yet. {isLeader ? 'Create a task to get started.' : 'Nothing assigned to you yet.'}</td></tr>
             ) : (

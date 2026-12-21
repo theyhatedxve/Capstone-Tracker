@@ -32,8 +32,18 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  padding: 4px 10px 4px 4px;
+  border-radius: var(--radius-pill);
   font-size: 14px;
   font-weight: 500;
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color var(--transition-fast);
+}
+
+.topbar-user:hover,
+.topbar-user[aria-current='page'] {
+  background: var(--color-surface-muted);
   color: var(--color-text);
 }
 

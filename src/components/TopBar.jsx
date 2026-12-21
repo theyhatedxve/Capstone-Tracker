@@ -20,24 +20,18 @@ export function TopBar({ currentPath, displayName = 'Student', onNavigate }) {
         href="/workspaces"
         onClick={(event) => handleNav(event, '/workspaces')}
       />
-      <div className="topbar-right">
-        <nav aria-label="Account navigation">
-          <a
-            href="/account"
-            className="topbar-nav-link"
-            aria-current={currentPath === '/account' ? 'page' : undefined}
-            onClick={(event) => handleNav(event, '/account')}
-          >
-            Account
-          </a>
-        </nav>
-        <div className="topbar-user">
-          <span className="avatar" aria-hidden="true">
-            {getInitials(displayName)}
-          </span>
-          <span>{displayName}</span>
-        </div>
-      </div>
+      <a
+        href="/account"
+        className="topbar-user"
+        aria-label={`Account settings for ${displayName}`}
+        aria-current={currentPath === '/account' ? 'page' : undefined}
+        onClick={(event) => handleNav(event, '/account')}
+      >
+        <span className="avatar" aria-hidden="true">
+          {getInitials(displayName)}
+        </span>
+        <span>{displayName}</span>
+      </a>
     </header>
   )
 }

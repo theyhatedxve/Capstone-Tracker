@@ -1,3 +1,4 @@
+import { AppFooter } from './AppFooter.jsx'
 import { BrandMark } from './BrandMark.jsx'
 import { DashboardIcon, GitHubIcon, MembersIcon, TasksIcon } from './NavIcons.jsx'
 
@@ -83,6 +84,7 @@ export function WorkspaceShell({
       </aside>
 
       <main className="app-main">{children}</main>
+      <AppFooter />
     </div>
   )
 }

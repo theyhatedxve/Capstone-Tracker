@@ -56,8 +56,16 @@
 
   /* Elevation */
   --shadow-dialog: 0 8px 24px rgb(15 23 42 / 0.12);
+  --shadow-control-hover: 0 4px 12px rgb(15 23 42 / 0.08);
+  --shadow-primary-hover: 0 6px 16px rgb(29 78 216 / 0.28);
+  --shadow-primary-active: 0 2px 6px rgb(29 78 216 / 0.22);
+  --shadow-success-hover: 0 6px 16px rgb(22 101 52 / 0.24);
+  --shadow-danger-hover: 0 4px 12px rgb(153 27 27 / 0.14);
 
   /* Motion */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
   --transition-fast: 140ms var(--ease-out);
+  --transition-med: 240ms var(--ease-out);
+  --transition-press: 90ms ease-out;
 }

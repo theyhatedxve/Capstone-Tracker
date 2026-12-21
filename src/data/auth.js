@@ -77,9 +77,9 @@ export async function signInWithEmail({ email, password }) {
 
 export async function requestPasswordReset(email) {
   const redirectTo = `${window.location.origin}/auth/reset`
-  await supabaseRequest('/auth/v1/recover', {
+  await supabaseRequest(`/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
     method: 'POST',
-    body: { email: email.trim(), redirect_to: redirectTo },
+    body: { email: email.trim() },
   })
 }
 
@@ -96,6 +96,15 @@ export async function updateUserPassword({ password, accessToken }) {
     method: 'PUT',
     token: accessToken,
     body: { password },
+  })
+}
+
+export async function requestEmailChange({ email, accessToken }) {
+  const redirectTo = `${window.location.origin}/auth/confirm`
+  await supabaseRequest(`/auth/v1/user?redirect_to=${encodeURIComponent(redirectTo)}`, {
+    method: 'PUT',
+    token: accessToken,
+    body: { email: email.trim() },
   })
 }
 

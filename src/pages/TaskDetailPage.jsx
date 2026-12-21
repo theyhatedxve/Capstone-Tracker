@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
+import { SkeletonTaskDetail } from '../components/LoadingSkeleton.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { ReturnFeedbackDialog } from '../components/ReturnFeedbackDialog.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
@@ -184,7 +185,7 @@ export function TaskDetailPage({ workspaceId, taskId }) {
       {feedback ? <NoticeBanner tone={feedback.tone}>{feedback.text}</NoticeBanner> : null}
 
       {loading ? (
-        <p className="panel-description">Loading task...</p>
+        <SkeletonTaskDetail />
       ) : !task ? (
         <section className="panel panel-padded">
           <h1 className="panel-title">Task unavailable</h1>

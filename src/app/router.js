@@ -15,16 +15,22 @@ export function getRecoveryTokenFromHash() {
   return params.get('access_token') || ''
 }
 
-export function hasSignupConfirmHash() {
+export function getAuthErrorFromHash() {
   const hash = window.location.hash || ''
   const params = new URLSearchParams(hash.replace(/^#/, ''))
-  return params.get('type') === 'signup' && Boolean(params.get('access_token'))
+  const code = params.get('error_code') || params.get('error') || ''
+  const description = params.get('error_description') || ''
+  if (!code && !description) return ''
+  if (code === 'otp_expired') {
+    return 'Email link is invalid or has expired. Request a new password reset link below.'
+  }
+  return description.replace(/\+/g, ' ') || 'The email link could not be verified. Request a new one below.'
 }
 
-export function clearUrlHash() {
-  if (window.location.hash) {
-    window.history.replaceState({}, '', window.location.pathname + window.location.search)
-  }
+export function hasAuthRecoveryHash() {
+  const hash = window.location.hash || ''
+  const params = new URLSearchParams(hash.replace(/^#/, ''))
+  return params.get('type') === 'recovery' || params.has('error_code') || params.has('error')
 }
 
 export function navigateTo(path, { replace = false } = {}) {
