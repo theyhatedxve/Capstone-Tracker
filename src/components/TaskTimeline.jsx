@@ -9,7 +9,29 @@ function kindTone(kind) {
   return 'todo'
 }
 
-export function TaskTimeline({ timeline }) {
+export function TaskTimeline({ history, memberMap }) {
+  const timeline = [
+    ...history.updates.map((u) => ({
+      id: `u-${u.id}`,
+      actor: memberMap[u.author_user_id]?.name || 'Member',
+      initials: memberMap[u.author_user_id]?.initials || '??',
+      kind: u.kind,
+      kindLabel: u.kind === 'submission' ? 'Submitted for review' : 'Progress update',
+      at: u.created_at,
+      note: u.note,
+      blocker: u.blocker,
+    })),
+    ...history.reviews.map((r) => ({
+      id: `r-${r.id}`,
+      actor: memberMap[r.reviewer_user_id]?.name || 'Leader',
+      initials: memberMap[r.reviewer_user_id]?.initials || '??',
+      kind: r.decision,
+      kindLabel: r.decision === 'approve' ? 'Approved' : 'Returned with feedback',
+      at: r.created_at,
+      note: r.feedback || 'Marked task done.',
+    })),
+  ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+
   return (
     <section className="panel" aria-label="Progress timeline">
       <div className="panel-header">

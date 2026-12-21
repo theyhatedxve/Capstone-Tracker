@@ -15,6 +15,7 @@ export function TaskUpdateForm({
           maxLength={4000}
           placeholder="Share completed work and next steps."
           value={note}
+          disabled={busy}
           onChange={(e) => setNote(e.target.value)}
         />
       </div>
@@ -27,6 +28,7 @@ export function TaskUpdateForm({
           maxLength={4000}
           placeholder="Note anything blocking progress."
           value={blocker}
+          disabled={busy}
           onChange={(e) => setBlocker(e.target.value)}
         />
       </div>
@@ -40,8 +42,10 @@ export function TaskUpdateForm({
           multiple
           accept="image/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip"
           className="field-input"
+          disabled={busy}
           onChange={(e) => {
             const picked = Array.from(e.target.files || [])
+            e.target.value = ''
             if (picked.length > MAX_FILES_PER_UPLOAD) {
               setFeedback({
                 tone: 'error',
@@ -62,7 +66,7 @@ export function TaskUpdateForm({
           Post update
         </Button>
         <Button onClick={() => onPost(true)} disabled={busy}>
-          {busy ? 'Submitting...' : 'Submit for review'}
+          Submit for review
         </Button>
       </div>
     </section>

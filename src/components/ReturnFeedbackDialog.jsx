@@ -16,16 +16,15 @@ export function ReturnFeedbackDialog({ open, taskTitle, assigneeName, onClose, o
     }
   }, [open])
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     if (!feedback.trim()) {
       setError('Feedback is required when returning a task.')
       return
     }
     setError('')
-    onConfirm(feedback.trim())
-    setFeedback('')
     onClose()
+    if (await onConfirm(feedback.trim())) setFeedback('')
   }
 
   return (
