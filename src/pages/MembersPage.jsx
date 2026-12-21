@@ -7,7 +7,13 @@ import { StatusBadge } from '../components/StatusBadge.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
 import { isSupabaseConfigured } from '../data/supabase.js'
 import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
-import { issueInvitation, readInvitationStatus, revokeInvitation } from '../data/workspaces.js'
+import {
+  issueInvitation,
+  leaveWorkspace,
+  readInvitationStatus,
+  removeWorkspaceMember,
+  revokeInvitation,
+} from '../data/workspaces.js'
 
 export function MembersPage({ workspaceId }) {
   const { user, accessToken, displayName, navigate } = useSession()
@@ -95,6 +101,40 @@ export function MembersPage({ workspaceId }) {
     }
   }
 
+  async function handleLeaveWorkspace() {
+    const confirmed = window.confirm(
+      `Leave "${workspace?.name || 'this workspace'}"? Any tasks assigned to you will be reassigned to the workspace leader.`,
+    )
+    if (!confirmed) return
+    setBusy(true)
+    setFeedback(null)
+    try {
+      await leaveWorkspace({ workspaceId, accessToken })
+      navigate('/workspaces', { replace: true })
+    } catch (error) {
+      setFeedback({ tone: 'error', text: error.message })
+      setBusy(false)
+    }
+  }
+
+  async function handleRemoveMember(member) {
+    const confirmed = window.confirm(
+      `Remove ${member.name} from "${workspace?.name || 'this workspace'}"? Any tasks assigned to them will be reassigned to you.`,
+    )
+    if (!confirmed) return
+    setBusy(true)
+    setFeedback(null)
+    try {
+      await removeWorkspaceMember({ workspaceId, memberUserId: member.id, accessToken })
+      setMembers((prev) => prev.filter((item) => item.id !== member.id))
+      setFeedback({ tone: 'info', text: `${member.name} was removed from this workspace.` })
+    } catch (error) {
+      setFeedback({ tone: 'error', text: error.message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
@@ -112,6 +152,10 @@ export function MembersPage({ workspaceId }) {
         {isLeader ? (
           <Button onClick={handleIssueInvite} disabled={busy}>
             {inviteActive ? 'Replace invite' : 'Generate invite'}
+          </Button>
+        ) : !loading && workspace ? (
+          <Button variant="danger" onClick={handleLeaveWorkspace} disabled={busy}>
+            Leave workspace
           </Button>
         ) : null}
       </div>
@@ -143,6 +187,15 @@ export function MembersPage({ workspaceId }) {
                     <p className="field-helper">Joined {member.joined}</p>
                   </div>
                 </div>
+                {isLeader && member.role !== 'leader' ? (
+                  <Button
+                    variant="danger"
+                    disabled={busy}
+                    onClick={() => handleRemoveMember(member)}
+                  >
+                    Remove
+                  </Button>
+                ) : null}
               </div>
             ))
           )}
