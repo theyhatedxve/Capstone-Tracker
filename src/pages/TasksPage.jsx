@@ -8,7 +8,7 @@ import { StatusBadge } from '../components/StatusBadge.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
 import { STATUS_LABELS } from '../data/previewData.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
-import { createTask, listTasks } from '../data/tasks.js'
+import { createTask, listTasks, taskAssignee } from '../data/tasks.js'
 import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
 
 const STATUS_FILTERS = ['all', 'todo', 'in_progress', 'ready_for_review', 'done']
@@ -53,7 +53,9 @@ export function TasksPage({ workspaceId }) {
   const memberById = Object.fromEntries(members.map((m) => [m.id, m]))
   const filtered = tasks.filter((task) => {
     const matchStatus = statusFilter === 'all' || task.status === statusFilter
-    const matchAssignee = assigneeFilter === 'all' || task.assignee_user_id === assigneeFilter
+    const matchAssignee = assigneeFilter === 'all' || (assigneeFilter === 'former'
+      ? Boolean(task.former_assignee_name)
+      : !task.former_assignee_name && task.assignee_user_id === assigneeFilter)
     return matchStatus && matchAssignee
   })
 
@@ -129,6 +131,7 @@ export function TasksPage({ workspaceId }) {
               onChange={(e) => setAssigneeFilter(e.target.value)}
             >
               <option value="all">Assignee: Everyone</option>
+              <option value="former">Former members</option>
               {members.map((m) => (
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
@@ -154,7 +157,7 @@ export function TasksPage({ workspaceId }) {
               <tr><td colSpan={4}>No tasks yet. {isLeader ? 'Create a task to get started.' : 'Nothing assigned to you yet.'}</td></tr>
             ) : (
               filtered.map((task) => {
-                const assignee = memberById[task.assignee_user_id]
+                const assignee = taskAssignee(task, memberById)
                 return (
                   <tr key={task.id}>
                     <td>

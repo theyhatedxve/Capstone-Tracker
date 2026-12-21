@@ -1,10 +1,24 @@
 import { supabaseRequest } from './supabase.js'
+import { initialsFor } from './workspaceData.js'
 
-// Matches docs/API.md endpoints for Phase 2 tasks and reviews.
+const TASK_FIELDS = [
+  'id,workspace_id,assignee_user_id,responsible_user_id,former_assignee_name',
+  'title,description,due_on,status,version,more_files_requested,more_files_note,created_at,updated_at',
+].join(',')
+
+export function taskAssignee(task, memberById) {
+  if (!task) return null
+  if (!task.former_assignee_name) return memberById[task.assignee_user_id]
+  return {
+    name: task.former_assignee_name + ' (former member)',
+    initials: initialsFor(task.former_assignee_name),
+  }
+}
+
 export async function listTasks({ workspaceId, status, assigneeId, accessToken }) {
   const params = new URLSearchParams({
     workspace_id: `eq.${workspaceId}`,
-    select: 'id,workspace_id,assignee_user_id,title,description,due_on,status,version,more_files_requested,more_files_note,created_at,updated_at',
+    select: TASK_FIELDS,
     order: 'due_on.asc',
   })
   if (status && status !== 'all') {
@@ -61,7 +75,7 @@ export async function getTaskById({ workspaceId, taskId, accessToken }) {
   const params = new URLSearchParams({
     workspace_id: `eq.${workspaceId}`,
     id: `eq.${taskId}`,
-    select: 'id,workspace_id,assignee_user_id,title,description,due_on,status,version,more_files_requested,more_files_note,created_at,updated_at',
+    select: TASK_FIELDS,
   })
   const rows = await supabaseRequest(`/rest/v1/tasks?${params.toString()}`, { token: accessToken })
   return rows?.[0] || null

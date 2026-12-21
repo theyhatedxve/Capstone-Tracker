@@ -8,7 +8,7 @@ import { StatusBadge } from '../components/StatusBadge.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
 import { readGitHubActivity } from '../data/github.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
-import { createTask, listTasks } from '../data/tasks.js'
+import { createTask, listTasks, taskAssignee } from '../data/tasks.js'
 import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
 
 const AVATAR_TONES = {
@@ -64,7 +64,7 @@ export function DashboardPage({ workspaceId }) {
   const inProgressTasks = tasks.filter((t) => t.status === 'in_progress')
 
   function memberSummary(member) {
-    const mine = tasks.filter((t) => t.assignee_user_id === member.id)
+    const mine = tasks.filter((t) => !t.former_assignee_name && t.assignee_user_id === member.id)
     const ready = mine.filter((t) => t.status === 'ready_for_review').length
     const active = mine.filter((t) => t.status === 'in_progress').length
     const todo = mine.filter((t) => t.status === 'todo').length
@@ -151,7 +151,7 @@ export function DashboardPage({ workspaceId }) {
               <div className="list-row"><p className="panel-description">No tasks are waiting for review.</p></div>
             ) : (
               reviewQueue.map((task) => {
-                const assignee = memberById[task.assignee_user_id]
+                const assignee = taskAssignee(task, memberById)
                 return (
                   <div key={task.id} className="list-row">
                     <div className="list-row-top">
@@ -196,7 +196,7 @@ export function DashboardPage({ workspaceId }) {
               <div className="list-row"><p className="panel-description">No tasks are currently in progress.</p></div>
             ) : (
               inProgressTasks.map((task) => {
-                const assignee = memberById[task.assignee_user_id]
+                const assignee = taskAssignee(task, memberById)
                 return (
                   <div key={task.id} className="list-row">
                     <div className="list-row-top">
