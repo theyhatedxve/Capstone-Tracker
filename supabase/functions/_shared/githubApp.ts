@@ -11,8 +11,39 @@ function base64UrlEncode(input: Uint8Array | string): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')
 }
 
-function pemToDer(pem: string): ArrayBuffer {
+function derLen(len: number): Uint8Array {
+  if (len < 128) return new Uint8Array([len])
+  const bytes: number[] = []
+  let n = len
+  while (n > 0) {
+    bytes.unshift(n & 0xff)
+    n >>= 8
+  }
+  return new Uint8Array([0x80 | bytes.length, ...bytes])
+}
+
+function concatBytes(...parts: Uint8Array[]): Uint8Array {
+  const total = parts.reduce((sum, p) => sum + p.length, 0)
+  const out = new Uint8Array(total)
+  let offset = 0
+  for (const part of parts) {
+    out.set(part, offset)
+    offset += part.length
+  }
+  return out
+}
+
+function wrapPkcs1AsPkcs8(pkcs1: Uint8Array): ArrayBuffer {
+  const version = new Uint8Array([0x02, 0x01, 0x00])
+  const rsaOid = new Uint8Array([0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00])
+  const keyOctet = concatBytes(new Uint8Array([0x04]), derLen(pkcs1.length), pkcs1)
+  const body = concatBytes(version, rsaOid, keyOctet)
+  return concatBytes(new Uint8Array([0x30]), derLen(body.length), body).buffer
+}
+
+function pemToPkcs8Der(pem: string): ArrayBuffer {
   const normalized = pem.replace(/\\n/g, '\n')
+  const isPkcs1 = normalized.includes('BEGIN RSA PRIVATE KEY')
   const base64 = normalized
     .replace(/-----BEGIN [A-Z ]+-----/g, '')
     .replace(/-----END [A-Z ]+-----/g, '')
@@ -22,7 +53,7 @@ function pemToDer(pem: string): ArrayBuffer {
   for (let i = 0; i < binary.length; i += 1) {
     bytes[i] = binary.charCodeAt(i)
   }
-  return bytes.buffer
+  return isPkcs1 ? wrapPkcs1AsPkcs8(bytes) : bytes.buffer
 }
 
 export async function createAppJwt(appId: string, privateKeyPem: string): Promise<string> {
@@ -33,7 +64,7 @@ export async function createAppJwt(appId: string, privateKeyPem: string): Promis
 
   const key = await crypto.subtle.importKey(
     'pkcs8',
-    pemToDer(privateKeyPem),
+    pemToPkcs8Der(privateKeyPem),
     { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
     false,
     ['sign'],
