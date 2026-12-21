@@ -64,3 +64,22 @@ export async function claimInvitation({ code, accessToken }) {
     body: { invite_code: code.trim() },
   })
 }
+
+export async function leaveWorkspace({ workspaceId, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/leave_workspace', {
+    method: 'POST',
+    token: accessToken,
+    body: { p_workspace_id: workspaceId },
+  })
+}
+
+export async function removeWorkspaceMember({ workspaceId, memberUserId, accessToken }) {
+  return supabaseRequest('/rest/v1/rpc/remove_workspace_member', {
+    method: 'POST',
+    token: accessToken,
+    body: {
+      p_workspace_id: workspaceId,
+      p_member_user_id: memberUserId,
+    },
+  })
+}
