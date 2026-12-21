@@ -48,12 +48,14 @@ export function getDisplayName(session) {
 export async function signUpWithEmail({ displayName, email, password }) {
   const trimmedName = displayName.trim()
   const trimmedEmail = email.trim()
+  const redirectTo = `${window.location.origin}/auth/confirm`
   const data = await supabaseRequest('/auth/v1/signup', {
     method: 'POST',
     body: {
       email: trimmedEmail,
       password,
       data: { display_name: trimmedName },
+      redirect_to: redirectTo,
     },
   })
   savePendingEmail(trimmedEmail)
@@ -82,9 +84,10 @@ export async function requestPasswordReset(email) {
 }
 
 export async function resendVerificationEmail(email) {
+  const redirectTo = `${window.location.origin}/auth/confirm`
   await supabaseRequest('/auth/v1/resend', {
     method: 'POST',
-    body: { type: 'signup', email: email.trim() },
+    body: { type: 'signup', email: email.trim(), redirect_to: redirectTo },
   })
 }
 

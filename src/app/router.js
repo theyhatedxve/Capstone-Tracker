@@ -15,6 +15,18 @@ export function getRecoveryTokenFromHash() {
   return params.get('access_token') || ''
 }
 
+export function hasSignupConfirmHash() {
+  const hash = window.location.hash || ''
+  const params = new URLSearchParams(hash.replace(/^#/, ''))
+  return params.get('type') === 'signup' && Boolean(params.get('access_token'))
+}
+
+export function clearUrlHash() {
+  if (window.location.hash) {
+    window.history.replaceState({}, '', window.location.pathname + window.location.search)
+  }
+}
+
 export function navigateTo(path, { replace = false } = {}) {
   if (replace) {
     window.history.replaceState({}, '', path)
