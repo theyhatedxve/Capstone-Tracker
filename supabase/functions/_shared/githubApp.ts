@@ -85,15 +85,40 @@ function ghHeaders(token: string) {
   }
 }
 
+export type GitHubFailure = { ok: false; status: number; retryAt?: string }
+
+async function githubFailure(response: Response): Promise<GitHubFailure> {
+  const { status, headers } = response
+  const failure: GitHubFailure = { ok: false, status }
+  if (status !== 403 && status !== 429) return failure
+
+  const retryAfter = headers.get('retry-after')
+  const exhausted = headers.get('x-ratelimit-remaining') === '0'
+  if (status === 403 && !exhausted && !retryAfter) {
+    // Secondary limits can arrive with only a message, even with quota left.
+    const message = await response.text().catch(() => '')
+    if (!/rate limit|abuse detection/i.test(message)) return failure
+  }
+
+  const now = Date.now()
+  const retry = retryAfter && /^\d+$/.test(retryAfter)
+    ? now + Number(retryAfter) * 1000
+    : Date.parse(retryAfter || '')
+  const reset = exhausted ? Number(headers.get('x-ratelimit-reset')) * 1000 : 0
+  const deadlines = [retry, reset].filter(time => time > now && Number.isFinite(new Date(time).getTime()))
+  failure.retryAt = new Date(deadlines.length ? Math.max(...deadlines) : now + 60_000).toISOString()
+  return failure
+}
+
 export async function lookupRepoInstallationId(
   appJwt: string,
   owner: string,
   name: string,
-): Promise<{ ok: true; installationId: number } | { ok: false; status: number }> {
+): Promise<{ ok: true; installationId: number } | GitHubFailure> {
   const res = await fetch(`${GH_API}/repos/${owner}/${name}/installation`, {
     headers: ghHeaders(appJwt),
   })
-  if (!res.ok) return { ok: false, status: res.status }
+  if (!res.ok) return githubFailure(res)
   const data = await res.json()
   return { ok: true, installationId: Number(data.id) }
 }
@@ -101,12 +126,12 @@ export async function lookupRepoInstallationId(
 export async function createInstallationToken(
   appJwt: string,
   installationId: number,
-): Promise<{ ok: true; token: string } | { ok: false; status: number }> {
+): Promise<{ ok: true; token: string } | GitHubFailure> {
   const res = await fetch(`${GH_API}/app/installations/${installationId}/access_tokens`, {
     method: 'POST',
     headers: ghHeaders(appJwt),
   })
-  if (!res.ok) return { ok: false, status: res.status }
+  if (!res.ok) return githubFailure(res)
   const data = await res.json()
   return { ok: true, token: String(data.token) }
 }
@@ -125,7 +150,7 @@ export async function fetchRepoActivity(
   owner: string,
   name: string,
   sinceIso: string,
-): Promise<{ ok: true; items: ContributionRow[] } | { ok: false; status: number }> {
+): Promise<{ ok: true; items: ContributionRow[] } | GitHubFailure> {
   const sinceMs = new Date(sinceIso).getTime()
   const headers = ghHeaders(token)
 
@@ -134,8 +159,11 @@ export async function fetchRepoActivity(
     fetch(`${GH_API}/repos/${owner}/${name}/pulls?state=all&sort=updated&direction=desc&per_page=100`, { headers }),
   ])
 
-  if (!commitsRes.ok) return { ok: false, status: commitsRes.status }
-  if (!pullsRes.ok) return { ok: false, status: pullsRes.status }
+  const failures = await Promise.all([commitsRes, pullsRes].filter(res => !res.ok).map(githubFailure))
+  if (failures.length) {
+    // A simultaneous 404 must never mask a rate limit on the other request.
+    return failures.reduce((latest, next) => (next.retryAt || '') > (latest.retryAt || '') ? next : latest)
+  }
 
   const commits = (await commitsRes.json()) as Array<Record<string, any>>
   const pulls = (await pullsRes.json()) as Array<Record<string, any>>

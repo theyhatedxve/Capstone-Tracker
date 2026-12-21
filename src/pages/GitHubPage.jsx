@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
+import { GitHubActivityGrid } from '../components/GitHubActivityGrid.jsx'
 import { GitHubInstallGuide } from '../components/GitHubInstallGuide.jsx'
 import { SkeletonGitHub } from '../components/LoadingSkeleton.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
@@ -91,9 +92,6 @@ export function GitHubPage({ workspaceId }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaceId, user?.id, accessToken, memberFilter])
 
-  const items = Array.isArray(activityState.activity) ? activityState.activity : []
-  const prs = items.filter((item) => item.kind === 'pull_request')
-  const commits = items.filter((item) => item.kind === 'commit')
   const status = activityState.status || 'not_connected'
 
   async function handleConnect() {
@@ -144,8 +142,13 @@ export function GitHubPage({ workspaceId }) {
       const res = await syncGitHubRepository({ workspaceId, accessToken })
       const first = res?.results?.[0]
       await refresh(memberFilter)
-      if (first && !first.ok) {
-        setFeedback({ tone: 'error', text: `Sync failed (${first.error}). Verify the GitHub App is installed on this repository.` })
+      if (first?.retryAt) {
+        const reason = first.error === 'rate_limited' ? 'GitHub rate limit reached.' : 'Sync paused.'
+        const retry = new Date(first.retryAt).toLocaleString()
+        setFeedback({ tone: 'attention', text: reason + ' Saved activity is unchanged. Try again after ' + retry + '.' })
+      } else if (!first?.ok) {
+        const lost = first?.error === 'app_not_installed' || first?.error === 'access_lost'
+        setFeedback({ tone: 'error', text: lost ? 'Check the GitHub App installation.' : 'Sync unavailable. Try again later.' })
       } else {
         setFeedback({ tone: 'success', text: `GitHub sync complete (${first?.count ?? 0} items fetched).` })
       }
@@ -281,49 +284,7 @@ export function GitHubPage({ workspaceId }) {
             ) : null}
           </div>
 
-          <div className="github-grid">
-            <section className="panel" aria-label="Pull requests">
-              <div className="panel-header">
-                <h2 className="panel-title">Pull requests</h2>
-                <span className="panel-meta tabular-nums">{prs.length} shown</span>
-              </div>
-              {prs.length === 0 ? (
-                <div className="list-row"><p className="panel-description">No attributed pull requests yet.</p></div>
-              ) : (
-                prs.map((pr) => (
-                  <div key={pr.external_id} className="list-row">
-                    <div className="list-row-top">
-                      <span className="workspace-name" style={{ fontSize: 14 }}>{pr.title || `PR #${pr.external_id}`}</span>
-                      <StatusBadge tone={pr.state === 'merged' ? 'done' : pr.state === 'open' ? 'in_progress' : 'todo'}>
-                        {pr.state || 'Synced'}
-                      </StatusBadge>
-                    </div>
-                    <p className="field-helper">@{pr.github_login} · {formatShortDate(pr.occurred_at)}</p>
-                  </div>
-                ))
-              )}
-            </section>
-
-            <section className="panel" aria-label="Commits on default branch">
-              <div className="panel-header">
-                <h2 className="panel-title">Commits (default branch)</h2>
-                <span className="panel-meta tabular-nums">{commits.length} shown</span>
-              </div>
-              {commits.length === 0 ? (
-                <div className="list-row"><p className="panel-description">No attributed commits yet.</p></div>
-              ) : (
-                commits.map((commit) => (
-                  <div key={commit.external_id} className="list-row list-row-inline">
-                    <div className="workspace-meta" style={{ gap: 4 }}>
-                      <span className="workspace-name" style={{ fontSize: 14 }}>{commit.title || 'Commit'}</span>
-                      <span className="field-helper">@{commit.github_login} · {formatShortDate(commit.occurred_at)}</span>
-                    </div>
-                    <span className="sha-pill">{String(commit.external_id).slice(0, 7)}</span>
-                  </div>
-                ))
-              )}
-            </section>
-          </div>
+          <GitHubActivityGrid activity={activityState.activity} />
         </>
       )}
     </WorkspaceShell>
