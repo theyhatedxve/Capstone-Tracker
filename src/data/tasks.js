@@ -4,7 +4,7 @@ import { supabaseRequest } from './supabase.js'
 export async function listTasks({ workspaceId, status, assigneeId, accessToken }) {
   const params = new URLSearchParams({
     workspace_id: `eq.${workspaceId}`,
-    select: 'id,workspace_id,assignee_user_id,title,description,due_on,status,version,created_at,updated_at',
+    select: 'id,workspace_id,assignee_user_id,title,description,due_on,status,version,more_files_requested,more_files_note,created_at,updated_at',
     order: 'due_on.asc',
   })
   if (status && status !== 'all') {
@@ -61,7 +61,7 @@ export async function getTaskById({ workspaceId, taskId, accessToken }) {
   const params = new URLSearchParams({
     workspace_id: `eq.${workspaceId}`,
     id: `eq.${taskId}`,
-    select: 'id,workspace_id,assignee_user_id,title,description,due_on,status,version,created_at,updated_at',
+    select: 'id,workspace_id,assignee_user_id,title,description,due_on,status,version,more_files_requested,more_files_note,created_at,updated_at',
   })
   const rows = await supabaseRequest(`/rest/v1/tasks?${params.toString()}`, { token: accessToken })
   return rows?.[0] || null
