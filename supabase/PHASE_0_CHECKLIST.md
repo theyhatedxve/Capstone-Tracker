@@ -24,3 +24,7 @@ Aligned with `docs/TECHNICAL_PLAN.md` and `docs/API.md`.
 4. **Scheduled invocation**
    - Verify Supabase Cron can invoke `POST /functions/v1/github-sync` using `GITHUB_SYNC_SECRET`.
    - Record response shapes for personal and organization-owned repositories and supported activity volume.
+5. **Hosted Auth Custom SMTP (Brevo)**
+   - In **Brevo**, verify your sender email address and generate an SMTP key under **SMTP & API → SMTP**.
+   - In **Supabase Dashboard → Project Settings → Authentication → SMTP Settings**, enable **Custom SMTP** with host `smtp-relay.brevo.com`, port `587`, your Brevo SMTP login, and your Brevo SMTP key (do not commit credentials or prefix them with `VITE_`).
+   - Raise **Authentication → Rate Limits → Rate limit for sending emails** to match your Brevo quota, then test Password Reset or Change Email from `/account`.
