@@ -4,7 +4,7 @@ Aligned with `docs/CI_CD_ROADMAP.md` and `docs/TECHNICAL_PLAN.md`.
 
 ## Automated CI Gates
 
-- `.github/workflows/ci.yml` runs `npm ci`, `npm run lint`, and `npm run build` inside `capstone-tracker/`.
+- On pull requests and pushes to `main`, `.github/workflows/ci.yml` installs dependencies with `npm ci`, runs lint and Node tests, and builds the app from the repository root.
 - Keep staging and production Supabase URLs and publishable keys strictly separated. Never prefix GitHub App secrets or `GITHUB_SYNC_SECRET` with `VITE_`.
 
 ## Pre-Deployment Manual Verification

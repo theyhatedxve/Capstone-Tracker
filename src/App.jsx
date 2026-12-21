@@ -36,7 +36,7 @@ function AppRoutes() {
       return <GitHubPage workspaceId={wsRoute.workspaceId} />
     }
     if (wsRoute.section === 'tasks' && wsRoute.taskId) {
-      return <TaskDetailPage workspaceId={wsRoute.workspaceId} taskId={wsRoute.taskId} />
+      return <TaskDetailPage key={pathname} workspaceId={wsRoute.workspaceId} taskId={wsRoute.taskId} />
     }
     if (wsRoute.section === 'tasks') {
       return <TasksPage workspaceId={wsRoute.workspaceId} />

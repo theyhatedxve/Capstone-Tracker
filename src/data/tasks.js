@@ -1,11 +1,26 @@
 import { supabaseRequest } from './supabase.js'
+import { initialsFor } from './workspaceData.js'
 
-// Matches docs/API.md endpoints for Phase 2 tasks and reviews.
+const TASK_FIELDS = [
+  'id,workspace_id,assignee_user_id,responsible_user_id,former_assignee_name',
+  'title,description,due_on,status,version,more_files_requested,more_files_note,created_at,updated_at',
+].join(',')
+
+export function taskAssignee(task, memberById) {
+  if (!task) return null
+  if (!task.former_assignee_name) return memberById[task.assignee_user_id]
+  return {
+    name: task.former_assignee_name + ' (former member)',
+    initials: initialsFor(task.former_assignee_name),
+  }
+}
+
 export async function listTasks({ workspaceId, status, assigneeId, accessToken }) {
   const params = new URLSearchParams({
     workspace_id: `eq.${workspaceId}`,
-    select: 'id,workspace_id,assignee_user_id,title,description,due_on,status,version,more_files_requested,more_files_note,created_at,updated_at',
-    order: 'due_on.asc',
+    select: 'id,assignee_user_id,former_assignee_name,title,due_on,status',
+    order: 'id.asc',
+    limit: '500',
   })
   if (status && status !== 'all') {
     params.set('status', `eq.${status}`)
@@ -13,7 +28,22 @@ export async function listTasks({ workspaceId, status, assigneeId, accessToken }
   if (assigneeId && assigneeId !== 'all') {
     params.set('assignee_user_id', `eq.${assigneeId}`)
   }
-  return supabaseRequest(`/rest/v1/tasks?${params.toString()}`, { token: accessToken })
+
+  // Page by immutable ID so edits to a due date cannot move a task past the cursor.
+  const tasks = []
+  while (true) {
+    const page = await supabaseRequest(`/rest/v1/tasks?${params}`, { token: accessToken })
+    if (!Array.isArray(page)) throw new Error('Could not load the task list.')
+    // Supabase may enforce a smaller limit than requested.
+    if (page.length === 0) break
+    const lastId = page.at(-1).id
+    if (!lastId || (tasks.length && lastId <= tasks.at(-1).id)) {
+      throw new Error('Could not load the next page of tasks.')
+    }
+    tasks.push(...page)
+    params.set('id', `gt.${lastId}`)
+  }
+  return tasks.sort((a, b) => a.due_on.localeCompare(b.due_on))
 }
 
 export async function createTask({ workspaceId, title, description, dueOn, assigneeUserId, accessToken }) {
@@ -61,7 +91,7 @@ export async function getTaskById({ workspaceId, taskId, accessToken }) {
   const params = new URLSearchParams({
     workspace_id: `eq.${workspaceId}`,
     id: `eq.${taskId}`,
-    select: 'id,workspace_id,assignee_user_id,title,description,due_on,status,version,more_files_requested,more_files_note,created_at,updated_at',
+    select: TASK_FIELDS,
   })
   const rows = await supabaseRequest(`/rest/v1/tasks?${params.toString()}`, { token: accessToken })
   return rows?.[0] || null

@@ -103,7 +103,7 @@ export function MembersPage({ workspaceId }) {
 
   async function handleLeaveWorkspace() {
     const confirmed = window.confirm(
-      `Leave "${workspace?.name || 'this workspace'}"? Any tasks assigned to you will be reassigned to the workspace leader.`,
+      `Leave "${workspace?.name || 'this workspace'}"? You will lose access. Your name stays on past work. The leader can continue unfinished tasks.`,
     )
     if (!confirmed) return
     setBusy(true)
@@ -119,7 +119,7 @@ export function MembersPage({ workspaceId }) {
 
   async function handleRemoveMember(member) {
     const confirmed = window.confirm(
-      `Remove ${member.name} from "${workspace?.name || 'this workspace'}"? Any tasks assigned to them will be reassigned to you.`,
+      `Remove ${member.name} from "${workspace?.name || 'this workspace'}"? They will lose access. Their name stays on past work. You can continue unfinished tasks.`,
     )
     if (!confirmed) return
     setBusy(true)
