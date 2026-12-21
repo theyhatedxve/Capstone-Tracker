@@ -1,9 +1,12 @@
 // Edge Function: GET /functions/v1/github-callback
 // Consumes single-use state, exchanges OAuth code, verifies identity or repo admin rights.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createAppJwt, lookupRepoInstallationId } from '../_shared/githubApp.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? ''
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+const GITHUB_APP_ID = Deno.env.get('GITHUB_APP_ID') ?? ''
+const GITHUB_APP_PRIVATE_KEY = Deno.env.get('GITHUB_APP_PRIVATE_KEY') ?? ''
 const CLIENT_ID = Deno.env.get('GITHUB_APP_CLIENT_ID') ?? ''
 const CLIENT_SECRET = Deno.env.get('GITHUB_APP_CLIENT_SECRET') ?? ''
 const APP_ORIGIN = (Deno.env.get('APP_ORIGIN') ?? 'http://localhost:5173').replace(/\/+$/, '')
@@ -90,11 +93,22 @@ Deno.serve(async (req: Request) => {
   }
 
   const [owner, name] = String(repo.full_name).split('/')
+  let installationId = 0
+  if (GITHUB_APP_ID && GITHUB_APP_PRIVATE_KEY) {
+    try {
+      const appJwt = await createAppJwt(GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY)
+      const lookup = await lookupRepoInstallationId(appJwt, owner, name)
+      if (lookup.ok) installationId = lookup.installationId
+    } catch {
+      // Leave 0 so github-sync can retry installation lookup on first sync.
+    }
+  }
+
   const { error: saveErr } = await admin.from('github_repositories').upsert(
     {
       workspace_id: workspaceId,
       github_repository_id: repo.id,
-      installation_id: 0, // Populated during Phase 0/3 GitHub App installation lookup.
+      installation_id: installationId,
       owner,
       name,
       status: 'connected',

@@ -10,6 +10,7 @@ import {
   disconnectGitHubRepository,
   readGitHubActivity,
   startGitHubAuthorization,
+  syncGitHubRepository,
 } from '../data/github.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
 import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
@@ -136,6 +137,25 @@ export function GitHubPage({ workspaceId }) {
     }
   }
 
+  async function handleSyncNow() {
+    setBusy(true)
+    setFeedback(null)
+    try {
+      const res = await syncGitHubRepository({ workspaceId, accessToken })
+      const first = res?.results?.[0]
+      await refresh(memberFilter)
+      if (first && !first.ok) {
+        setFeedback({ tone: 'error', text: `Sync failed (${first.error}). Verify the GitHub App is installed on this repository.` })
+      } else {
+        setFeedback({ tone: 'success', text: `GitHub sync complete (${first?.count ?? 0} items fetched).` })
+      }
+    } catch (error) {
+      setFeedback({ tone: 'error', text: error.message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <WorkspaceShell
       workspaceId={workspaceId}
@@ -166,10 +186,17 @@ export function GitHubPage({ workspaceId }) {
           </p>
         </div>
 
-        {isLeader && (status === 'connected' || status === 'sync_error') ? (
-          <Button variant="danger" onClick={handleDisconnect} disabled={busy}>
-            Disconnect repo
-          </Button>
+        {status === 'connected' || status === 'sync_error' ? (
+          <div className="app-header-actions">
+            <Button variant="secondary" onClick={handleSyncNow} disabled={busy}>
+              {busy ? 'Syncing...' : 'Sync now'}
+            </Button>
+            {isLeader ? (
+              <Button variant="danger" onClick={handleDisconnect} disabled={busy}>
+                Disconnect repo
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
 

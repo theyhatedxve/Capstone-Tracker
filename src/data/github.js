@@ -54,3 +54,11 @@ export async function disconnectGitHubRepository({ workspaceId, accessToken }) {
     body: { p_workspace_id: workspaceId },
   })
 }
+
+export async function syncGitHubRepository({ workspaceId, accessToken }) {
+  return supabaseRequest('/functions/v1/github-sync', {
+    method: 'POST',
+    token: accessToken,
+    body: { workspace_id: workspaceId },
+  })
+}
