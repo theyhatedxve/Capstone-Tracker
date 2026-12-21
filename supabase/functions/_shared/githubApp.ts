@@ -22,7 +22,7 @@ function derLen(len: number): Uint8Array {
   return new Uint8Array([0x80 | bytes.length, ...bytes])
 }
 
-function concatBytes(...parts: Uint8Array[]): Uint8Array {
+function concatBytes(...parts: Uint8Array[]) {
   const total = parts.reduce((sum, p) => sum + p.length, 0)
   const out = new Uint8Array(total)
   let offset = 0
@@ -145,37 +145,40 @@ export interface ContributionRow {
   occurred_at: string
 }
 
-export async function fetchRepoActivity(
-  token: string,
-  owner: string,
-  name: string,
-  sinceIso: string,
-): Promise<{ ok: true; items: ContributionRow[] } | GitHubFailure> {
-  const sinceMs = new Date(sinceIso).getTime()
-  const headers = ghHeaders(token)
+type ActivityPage = {
+  ok: true
+  rows: Record<string, any>[]
+  hasNext: boolean
+}
 
-  const [commitsRes, pullsRes] = await Promise.all([
-    fetch(`${GH_API}/repos/${owner}/${name}/commits?since=${encodeURIComponent(sinceIso)}&per_page=100`, { headers }),
-    fetch(`${GH_API}/repos/${owner}/${name}/pulls?state=all&sort=updated&direction=desc&per_page=100`, { headers }),
-  ])
+type PageResult = ActivityPage | GitHubFailure | null
 
-  const failures = await Promise.all([commitsRes, pullsRes].filter(res => !res.ok).map(githubFailure))
-  if (failures.length) {
-    // A simultaneous 404 must never mask a rate limit on the other request.
-    return failures.reduce((latest, next) => (next.retryAt || '') > (latest.retryAt || '') ? next : latest)
+// Both GitHub endpoints use numbered pages. Keep the original query and host
+// rather than forwarding the installation token to a URL from a response header.
+async function activityPage(
+  url: string,
+  options: RequestInit,
+): Promise<ActivityPage | GitHubFailure> {
+  try {
+    const response = await fetch(url, options)
+    if (!response.ok) return githubFailure(response)
+    const rows = await response.json()
+    if (!Array.isArray(rows)) return { ok: false, status: 502 }
+    const hasNext = /;\s*rel="next"/i.test(response.headers.get('link') || '')
+    return { ok: true, rows, hasNext }
+  } catch {
+    return { ok: false, status: options.signal?.aborted ? 504 : 502 }
   }
+}
 
-  const commits = (await commitsRes.json()) as Array<Record<string, any>>
-  const pulls = (await pullsRes.json()) as Array<Record<string, any>>
-  const items: ContributionRow[] = []
-
+function collectCommits(commits: ActivityPage['rows'], items: Map<string, ContributionRow>) {
   for (const c of commits) {
     const ghId = c?.author?.id
     const sha = c?.sha
     if (!ghId || !sha) continue
     const message = String(c?.commit?.message || '').split('\n')[0].trim().slice(0, 200)
     const occurredAt = c?.commit?.author?.date || c?.commit?.committer?.date || new Date().toISOString()
-    items.push({
+    items.set('commit:' + sha, {
       kind: 'commit',
       external_id: String(sha),
       github_user_id: Number(ghId),
@@ -184,14 +187,17 @@ export async function fetchRepoActivity(
       occurred_at: occurredAt,
     })
   }
+}
 
+function collectPulls(pulls: ActivityPage['rows'], sinceMs: number, items: Map<string, ContributionRow>) {
   for (const pr of pulls) {
     const ghId = pr?.user?.id
     const updatedAt = pr?.updated_at || pr?.created_at
-    if (!ghId || !pr?.number) continue
-    if (updatedAt && new Date(updatedAt).getTime() < sinceMs) continue
+    // Pulls are sorted by most recent update, including closed requests.
+    if (updatedAt && Date.parse(updatedAt) < sinceMs) return false
+    if (!ghId || !pr?.number || items.has('pull:' + pr.number)) continue
     const state = pr.merged_at ? 'Merged' : pr.state === 'open' ? 'Open' : 'Closed'
-    items.push({
+    items.set('pull:' + pr.number, {
       kind: 'pull_request',
       external_id: String(pr.number),
       github_user_id: Number(ghId),
@@ -200,6 +206,47 @@ export async function fetchRepoActivity(
       occurred_at: updatedAt || new Date().toISOString(),
     })
   }
+  return true
+}
 
-  return { ok: true, items }
+export async function fetchRepoActivity(
+  token: string,
+  owner: string,
+  name: string,
+  sinceIso: string,
+): Promise<{ ok: true; items: ContributionRow[] } | GitHubFailure> {
+  const sinceMs = Date.parse(sinceIso)
+  const base = GH_API + '/repos/' + owner + '/' + name
+  const commitsUrl = base + '/commits?since=' + encodeURIComponent(sinceIso) + '&per_page=100'
+  const pullsUrl = base + '/pulls?state=all&sort=updated&direction=desc&per_page=100'
+  const options = { headers: ghHeaders(token), signal: AbortSignal.timeout(60_000) }
+  const items = new Map<string, ContributionRow>()
+  let moreCommits = true
+  let morePulls = true
+
+  for (let page = 1; moreCommits || morePulls; page++) {
+    const suffix = page === 1 ? '' : '&page=' + page
+    const [commits, pulls]: [PageResult, PageResult] = await Promise.all([
+      moreCommits ? activityPage(commitsUrl + suffix, options) : null,
+      morePulls ? activityPage(pullsUrl + suffix, options) : null,
+    ])
+
+    // A simultaneous 404 must never mask a rate limit on the other request.
+    if (commits && !commits.ok) {
+      if (pulls && !pulls.ok && (pulls.retryAt || '') > (commits.retryAt || '')) return pulls
+      return commits
+    }
+    if (pulls && !pulls.ok) return pulls
+
+    if (commits) {
+      collectCommits(commits.rows, items)
+      moreCommits = commits.hasNext
+    }
+    if (pulls) {
+      const withinWindow = collectPulls(pulls.rows, sinceMs, items)
+      morePulls = withinWindow && pulls.hasNext
+    }
+  }
+
+  return { ok: true, items: [...items.values()] }
 }
