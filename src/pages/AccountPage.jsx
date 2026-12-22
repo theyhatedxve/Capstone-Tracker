@@ -10,13 +10,14 @@ import { TopBar } from '../components/TopBar.jsx'
 import { requestEmailChange, requestPasswordReset } from '../data/auth.js'
 import { startGitHubAuthorization, unlinkGitHubIdentity } from '../data/github.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
+import { getCachedUser, setCachedUser } from '../data/workspaceCache.js'
 import { loadUserGitHubIdentity, updateDisplayName } from '../data/workspaceData.js'
 
 export function AccountPage() {
   const { user, accessToken, displayName, setSession, session, navigate, signOut } = useSession()
   const [nameInput, setNameInput] = useState(displayName)
   const [newEmail, setNewEmail] = useState('')
-  const [identity, setIdentity] = useState(null)
+  const [identity, setIdentity] = useState(() => getCachedUser(user?.id)?.githubIdentity || null)
   const [feedback, setFeedback] = useState(null)
   const [busy, setBusy] = useState(false)
 
@@ -25,6 +26,7 @@ export function AccountPage() {
     let active = true
     loadUserGitHubIdentity({ userId: user.id, accessToken })
       .then((row) => {
+        setCachedUser(user.id, { githubIdentity: row })
         if (active) setIdentity(row)
       })
       .catch(() => {})
@@ -249,7 +251,7 @@ export function AccountPage() {
             </section>
 
             <section className="panel account-signout-card" aria-label="Session">
-              <div className="workspace-meta" style={{ gap: 2 }}>
+              <div className="row-meta-stack">
                 <h2 className="panel-title">Sign out</h2>
                 <p className="panel-description">End your current session on this browser.</p>
               </div>

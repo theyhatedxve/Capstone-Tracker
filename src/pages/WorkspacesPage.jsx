@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { AppFooter } from '../components/AppFooter.jsx'
 import { Button } from '../components/Button.jsx'
+import { ConfirmDialog } from '../components/ConfirmDialog.jsx'
 import { SkeletonListRows } from '../components/LoadingSkeleton.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { TopBar } from '../components/TopBar.jsx'
 import { isSupabaseConfigured } from '../data/supabase.js'
+import { getCachedUser, setCachedUser } from '../data/workspaceCache.js'
 import {
   claimInvitation,
   createWorkspace,
@@ -35,12 +37,16 @@ const PREVIEW_WORKSPACES = [
 
 export function WorkspacesPage() {
   const { accessToken, user, displayName, navigate } = useSession()
-  const [workspaces, setWorkspaces] = useState(isSupabaseConfigured ? [] : PREVIEW_WORKSPACES)
-  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const cachedWorkspaces = isSupabaseConfigured ? getCachedUser(user?.id)?.workspaces : null
+  const [workspaces, setWorkspaces] = useState(
+    isSupabaseConfigured ? (cachedWorkspaces || []) : PREVIEW_WORKSPACES,
+  )
+  const [loading, setLoading] = useState(isSupabaseConfigured && !cachedWorkspaces)
   const [joinCode, setJoinCode] = useState('')
   const [workspaceName, setWorkspaceName] = useState('')
   const [feedback, setFeedback] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [workspaceToDelete, setWorkspaceToDelete] = useState(null)
 
   const ownedCount = workspaces.filter((workspace) => workspace.role === 'leader').length
   const atWorkspaceLimit = ownedCount >= MAX_OWNED_WORKSPACES
@@ -53,15 +59,15 @@ export function WorkspacesPage() {
     listWorkspaces(accessToken)
       .then((rows) => {
         if (!active) return
-        setWorkspaces(
-          rows.map((row) => ({
-            id: row.id,
-            name: row.name,
-            role: row.leader_user_id === user?.id ? 'leader' : 'teammate',
-            roleLabel: row.leader_user_id === user?.id ? 'Leader' : 'Teammate',
-            summary: 'Active workspace',
-          })),
-        )
+        const mapped = rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          role: row.leader_user_id === user?.id ? 'leader' : 'teammate',
+          roleLabel: row.leader_user_id === user?.id ? 'Leader' : 'Teammate',
+          summary: 'Active workspace',
+        }))
+        setCachedUser(user?.id, { workspaces: mapped })
+        setWorkspaces(mapped)
       })
       .catch((error) => {
         if (active) setFeedback({ tone: 'error', text: error.message })
@@ -123,23 +129,25 @@ export function WorkspacesPage() {
     }
   }
 
-  async function handleDelete(workspace) {
-    const confirmed = window.confirm(
-      `Delete "${workspace.name}"? This permanently removes its tasks, updates, invitations, and GitHub connection.`,
-    )
-    if (!confirmed) return
-
+  async function confirmDeleteWorkspace() {
+    const workspace = workspaceToDelete
+    if (!workspace) return
     setBusy(true)
     setFeedback(null)
     try {
       if (isSupabaseConfigured) {
         await deleteWorkspace({ workspaceId: workspace.id, accessToken })
       }
-      setWorkspaces((prev) => prev.filter((item) => item.id !== workspace.id))
+      setWorkspaces((prev) => {
+        const next = prev.filter((item) => item.id !== workspace.id)
+        setCachedUser(user?.id, { workspaces: next })
+        return next
+      })
       setFeedback({
         tone: 'info',
         text: `Workspace "${workspace.name}" deleted. You can create a new workspace now.`,
       })
+      setWorkspaceToDelete(null)
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
     } finally {
@@ -206,7 +214,7 @@ export function WorkspacesPage() {
                     {workspace.role === 'leader' ? (
                       <Button
                         variant="danger"
-                        onClick={() => handleDelete(workspace)}
+                        onClick={() => setWorkspaceToDelete(workspace)}
                         disabled={busy}
                       >
                         Delete
@@ -276,6 +284,15 @@ export function WorkspacesPage() {
           </div>
         </div>
       </main>
+      <ConfirmDialog
+        open={Boolean(workspaceToDelete)}
+        title="Delete workspace"
+        body={`Delete "${workspaceToDelete?.name || ''}"? This permanently removes its tasks, updates, invitations, and GitHub connection.`}
+        confirmLabel="Delete workspace"
+        busy={busy}
+        onConfirm={confirmDeleteWorkspace}
+        onClose={() => setWorkspaceToDelete(null)}
+      />
       <AppFooter />
     </div>
   )

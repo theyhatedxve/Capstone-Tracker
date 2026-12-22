@@ -76,6 +76,11 @@
   border-top: 0;
 }
 
+.tasks-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+}
+
 .assignee-cell {
   display: inline-flex;
   align-items: center;

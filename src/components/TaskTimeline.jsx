@@ -48,12 +48,12 @@ export function TaskTimeline({ history, memberMap }) {
             <div className="list-row-top">
               <div className="assignee-cell">
                 <span className="avatar avatar-xs" aria-hidden="true">{entry.initials}</span>
-                <span className="workspace-name" style={{ fontSize: 14 }}>{entry.actor}</span>
+                <span className="row-title">{entry.actor}</span>
                 <StatusBadge tone={kindTone(entry.kind)}>{entry.kindLabel}</StatusBadge>
               </div>
               <span className="panel-meta">{formatShortDate(entry.at)}</span>
             </div>
-            <p className="panel-description" style={{ color: 'var(--color-text-body-muted)' }}>
+            <p className="panel-description timeline-note">
               {entry.note}
             </p>
             {entry.blocker ? <p className="blocker-box">Blocker: {entry.blocker}</p> : null}

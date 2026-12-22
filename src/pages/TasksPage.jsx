@@ -9,19 +9,21 @@ import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
 import { STATUS_LABELS } from '../data/previewData.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
 import { createTask, listTasks, taskAssignee } from '../data/tasks.js'
+import { getCachedWorkspace, setCachedWorkspace } from '../data/workspaceCache.js'
 import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
 
 const STATUS_FILTERS = ['all', 'todo', 'in_progress', 'ready_for_review', 'done']
 
 export function TasksPage({ workspaceId }) {
   const { user, accessToken, displayName, navigate } = useSession()
-  const [workspace, setWorkspace] = useState(null)
-  const [members, setMembers] = useState([])
-  const [isLeader, setIsLeader] = useState(false)
-  const [tasks, setTasks] = useState([])
+  const cached = getCachedWorkspace(workspaceId, user?.id)
+  const [workspace, setWorkspace] = useState(cached?.bundle?.workspace || null)
+  const [members, setMembers] = useState(cached?.bundle?.members || [])
+  const [isLeader, setIsLeader] = useState(Boolean(cached?.bundle?.isLeader))
+  const [tasks, setTasks] = useState(cached?.tasks || [])
   const [statusFilter, setStatusFilter] = useState('all')
   const [assigneeFilter, setAssigneeFilter] = useState('all')
-  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [loading, setLoading] = useState(isSupabaseConfigured && !cached?.tasks)
   const [feedback, setFeedback] = useState(null)
   const [newTaskOpen, setNewTaskOpen] = useState(false)
 
@@ -34,10 +36,12 @@ export function TasksPage({ workspaceId }) {
     ])
       .then(([bundle, taskRows]) => {
         if (!active) return
+        const nextTasks = taskRows || []
+        setCachedWorkspace(workspaceId, user?.id, { bundle, tasks: nextTasks })
         setWorkspace(bundle.workspace)
         setMembers(bundle.members)
         setIsLeader(bundle.isLeader)
-        setTasks(taskRows || [])
+        setTasks(nextTasks)
       })
       .catch((error) => {
         if (active) setFeedback({ tone: 'error', text: error.message })
@@ -76,7 +80,9 @@ export function TasksPage({ workspaceId }) {
         accessToken,
       })
       const refreshed = await listTasks({ workspaceId, accessToken })
-      setTasks(refreshed || [])
+      const nextTasks = refreshed || []
+      setCachedWorkspace(workspaceId, user?.id, { tasks: nextTasks })
+      setTasks(nextTasks)
       setFeedback({ tone: 'success', text: `Task "${title}" created.` })
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })

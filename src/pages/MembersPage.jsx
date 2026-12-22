@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
+import { ConfirmDialog } from '../components/ConfirmDialog.jsx'
 import { SkeletonListRows } from '../components/LoadingSkeleton.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
 import { isSupabaseConfigured } from '../data/supabase.js'
+import { getCachedWorkspace, setCachedWorkspace } from '../data/workspaceCache.js'
 import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
 import {
   issueInvitation,
@@ -17,15 +19,17 @@ import {
 
 export function MembersPage({ workspaceId }) {
   const { user, accessToken, displayName, navigate } = useSession()
-  const [workspace, setWorkspace] = useState(null)
-  const [members, setMembers] = useState([])
-  const [isLeader, setIsLeader] = useState(false)
-  const [inviteActive, setInviteActive] = useState(false)
-  const [inviteExpires, setInviteExpires] = useState('')
+  const cached = getCachedWorkspace(workspaceId, user?.id)
+  const [workspace, setWorkspace] = useState(cached?.bundle?.workspace || null)
+  const [members, setMembers] = useState(cached?.bundle?.members || [])
+  const [isLeader, setIsLeader] = useState(Boolean(cached?.bundle?.isLeader))
+  const [inviteActive, setInviteActive] = useState(Boolean(cached?.inviteStatus?.active))
+  const [inviteExpires, setInviteExpires] = useState(cached?.inviteStatus?.expires || '')
   const [issuedCode, setIssuedCode] = useState('')
-  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [loading, setLoading] = useState(isSupabaseConfigured && !cached?.bundle)
   const [feedback, setFeedback] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [confirmState, setConfirmState] = useState(null)
 
   useEffect(() => {
     if (!isSupabaseConfigured || !accessToken) return
@@ -33,14 +37,17 @@ export function MembersPage({ workspaceId }) {
     loadWorkspaceBundle({ workspaceId, userId: user?.id, accessToken })
       .then(async (bundle) => {
         if (!active) return
+        setCachedWorkspace(workspaceId, user?.id, { bundle })
         setWorkspace(bundle.workspace)
         setMembers(bundle.members)
         setIsLeader(bundle.isLeader)
         if (bundle.isLeader) {
           const status = await readInvitationStatus({ workspaceId, accessToken }).catch(() => null)
           if (active && status) {
-            setInviteActive(Boolean(status.active))
-            setInviteExpires(status.expires_at ? formatShortDate(status.expires_at) : '')
+            const nextInvite = { active: Boolean(status.active), expires: status.expires_at ? formatShortDate(status.expires_at) : '' }
+            setCachedWorkspace(workspaceId, user?.id, { inviteStatus: nextInvite })
+            setInviteActive(nextInvite.active)
+            setInviteExpires(nextInvite.expires)
           }
         }
       })
@@ -71,9 +78,11 @@ export function MembersPage({ workspaceId }) {
     setFeedback(null)
     try {
       const result = await issueInvitation({ workspaceId, accessToken })
+      const expires = formatShortDate(result.expires_at)
+      setCachedWorkspace(workspaceId, user?.id, { inviteStatus: { active: true, expires } })
       setIssuedCode(result.code)
       setInviteActive(true)
-      setInviteExpires(formatShortDate(result.expires_at))
+      setInviteExpires(expires)
       setFeedback({
         tone: 'success',
         text: 'New invitation issued. Copy it now — the raw code is shown only when generated.',
@@ -90,6 +99,7 @@ export function MembersPage({ workspaceId }) {
     setFeedback(null)
     try {
       await revokeInvitation({ workspaceId, accessToken })
+      setCachedWorkspace(workspaceId, user?.id, { inviteStatus: { active: false, expires: '' } })
       setInviteActive(false)
       setIssuedCode('')
       setInviteExpires('')
@@ -101,33 +111,33 @@ export function MembersPage({ workspaceId }) {
     }
   }
 
-  async function handleLeaveWorkspace() {
-    const confirmed = window.confirm(
-      `Leave "${workspace?.name || 'this workspace'}"? You will lose access. Your name stays on past work. The leader can continue unfinished tasks.`,
-    )
-    if (!confirmed) return
-    setBusy(true)
-    setFeedback(null)
-    try {
-      await leaveWorkspace({ workspaceId, accessToken })
-      navigate('/workspaces', { replace: true })
-    } catch (error) {
-      setFeedback({ tone: 'error', text: error.message })
-      setBusy(false)
+  async function handleConfirmAction() {
+    if (!confirmState) return
+    if (confirmState.type === 'leave') {
+      setBusy(true)
+      setFeedback(null)
+      try {
+        await leaveWorkspace({ workspaceId, accessToken })
+        navigate('/workspaces', { replace: true })
+      } catch (error) {
+        setFeedback({ tone: 'error', text: error.message })
+        setBusy(false)
+        setConfirmState(null)
+      }
+      return
     }
-  }
-
-  async function handleRemoveMember(member) {
-    const confirmed = window.confirm(
-      `Remove ${member.name} from "${workspace?.name || 'this workspace'}"? They will lose access. Their name stays on past work. You can continue unfinished tasks.`,
-    )
-    if (!confirmed) return
+    const { member } = confirmState
     setBusy(true)
     setFeedback(null)
     try {
       await removeWorkspaceMember({ workspaceId, memberUserId: member.id, accessToken })
-      setMembers((prev) => prev.filter((item) => item.id !== member.id))
+      setMembers((prev) => {
+        const next = prev.filter((item) => item.id !== member.id)
+        if (workspace) setCachedWorkspace(workspaceId, user?.id, { bundle: { workspace, members: next, isLeader } })
+        return next
+      })
       setFeedback({ tone: 'info', text: `${member.name} was removed from this workspace.` })
+      setConfirmState(null)
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
     } finally {
@@ -154,7 +164,11 @@ export function MembersPage({ workspaceId }) {
             {inviteActive ? 'Replace invite' : 'Generate invite'}
           </Button>
         ) : !loading && workspace ? (
-          <Button variant="danger" onClick={handleLeaveWorkspace} disabled={busy}>
+          <Button
+            variant="danger"
+            onClick={() => setConfirmState({ type: 'leave' })}
+            disabled={busy}
+          >
             Leave workspace
           </Button>
         ) : null}
@@ -175,11 +189,11 @@ export function MembersPage({ workspaceId }) {
           ) : (
             members.map((member) => (
               <div key={member.id} className="list-row list-row-inline">
-                <div className="assignee-cell" style={{ gap: 12 }}>
+                <div className="assignee-cell assignee-cell-lg">
                   <span className="avatar" aria-hidden="true">{member.initials}</span>
-                  <div className="workspace-meta" style={{ gap: 2 }}>
-                    <div className="workspace-title-row" style={{ gap: 8 }}>
-                      <span className="workspace-name" style={{ fontSize: 15 }}>{member.name}</span>
+                  <div className="row-meta-stack">
+                    <div className="workspace-title-row row-title-wrap">
+                      <span className="row-title-md">{member.name}</span>
                       <StatusBadge tone={member.role}>
                         {member.role === 'leader' ? 'Leader' : 'Teammate'}
                       </StatusBadge>
@@ -191,7 +205,7 @@ export function MembersPage({ workspaceId }) {
                   <Button
                     variant="danger"
                     disabled={busy}
-                    onClick={() => handleRemoveMember(member)}
+                    onClick={() => setConfirmState({ type: 'remove', member })}
                   >
                     Remove
                   </Button>
@@ -217,7 +231,7 @@ export function MembersPage({ workspaceId }) {
             {issuedCode ? (
               <>
                 <div className="field">
-                  <span className="field-label" style={{ fontSize: 13 }}>Invite link</span>
+                  <span className="field-label field-label-sm">Invite link</span>
                   <div className="inline-form-row">
                     <span className="invite-readonly" title={inviteLink}>{inviteLink}</span>
                     <Button variant="secondary" onClick={() => copyText(inviteLink, 'Invite link')}>
@@ -226,7 +240,7 @@ export function MembersPage({ workspaceId }) {
                   </div>
                 </div>
                 <div className="field">
-                  <span className="field-label" style={{ fontSize: 13 }}>Join code</span>
+                  <span className="field-label field-label-sm">Join code</span>
                   <div className="inline-form-row">
                     <span className="invite-readonly invite-code-value">{issuedCode}</span>
                     <Button variant="secondary" onClick={() => copyText(issuedCode, 'Join code')}>
@@ -255,6 +269,19 @@ export function MembersPage({ workspaceId }) {
           </section>
         ) : null}
       </div>
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.type === 'leave' ? 'Leave workspace' : 'Remove member'}
+        body={
+          confirmState?.type === 'leave'
+            ? `Leave "${workspace?.name || 'this workspace'}"? You will lose access. Your name stays on past work. The leader can continue unfinished tasks.`
+            : `Remove ${confirmState?.member?.name || 'this member'} from "${workspace?.name || 'this workspace'}"? They will lose access. Their name stays on past work. You can continue unfinished tasks.`
+        }
+        confirmLabel={confirmState?.type === 'leave' ? 'Leave workspace' : 'Remove member'}
+        busy={busy}
+        onConfirm={handleConfirmAction}
+        onClose={() => setConfirmState(null)}
+      />
     </WorkspaceShell>
   )
 }

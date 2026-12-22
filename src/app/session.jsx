@@ -10,6 +10,7 @@ import {
   signOutSession,
 } from '../data/auth.js'
 import { setUnauthorizedHandler } from '../data/supabase.js'
+import { clearWorkspaceCache } from '../data/workspaceCache.js'
 import { getCurrentPath, getInviteFromHash, navigateTo } from './router.js'
 import { SessionContext } from './useSession.js'
 
@@ -34,6 +35,7 @@ export function SessionProvider({ children }) {
 
   const expireSession = useCallback(() => {
     saveSession(null)
+    clearWorkspaceCache()
     setSessionState(null)
     setSessionExpired(true)
     navigateTo('/sign-in', { replace: true })
@@ -109,6 +111,7 @@ export function SessionProvider({ children }) {
 
   async function signOut() {
     await signOutSession(session?.access_token)
+    clearWorkspaceCache()
     setSessionState(null)
     setSessionExpired(false)
     navigateTo('/sign-in', { replace: true })

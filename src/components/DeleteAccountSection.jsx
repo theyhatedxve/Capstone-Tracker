@@ -36,12 +36,8 @@ export function DeleteAccountSection({ onDeleted }) {
   }
 
   return (
-    <section
-      className="panel panel-padded"
-      aria-label="Delete account"
-      style={{ borderColor: 'var(--color-error-border)' }}
-    >
-      <h2 className="panel-title" style={{ color: 'var(--color-error-text)' }}>
+    <section className="panel panel-padded danger-panel" aria-label="Delete account">
+      <h2 className="panel-title danger-panel-title">
         Delete account
       </h2>
       <p className="panel-description">

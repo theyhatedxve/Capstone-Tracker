@@ -6,64 +6,14 @@ html {
   scrollbar-width: thin;
 }
 
-/* Tactile button system */
+/* Tactile button system (restrained for frequent task actions) */
 .btn {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
   transform: translate3d(0, 0, 0);
-  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-med), transform var(--transition-press);
-}
-
-/* Subtle diagonal sheen sweep on hover for solid action buttons */
-.btn-primary::before,
-.btn-success::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(115deg, transparent 20%, rgb(255 255 255 / 0.22) 50%, transparent 80%);
-  transform: translateX(-120%);
-  transition: transform 520ms var(--ease-out);
-  pointer-events: none;
-}
-
-.btn-primary:hover:not(:disabled)::before,
-.btn-success:hover:not(:disabled)::before {
-  transform: translateX(120%);
-}
-
-/* CSS-only tactile click pulse on all buttons */
-.btn::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(circle, rgb(255 255 255 / 0.35) 10%, transparent 70%);
-  opacity: 0;
-  transform: scale(0.4);
-  transition: transform 360ms var(--ease-out), opacity 360ms var(--ease-out);
-  pointer-events: none;
-}
-
-.btn-secondary::after,
-.btn-subtle::after,
-.btn-danger::after {
-  background: radial-gradient(circle, rgb(15 23 42 / 0.1) 10%, transparent 70%);
-}
-
-.btn:active:not(:disabled)::after {
-  opacity: 1;
-  transform: scale(1.8);
-  transition: transform 0ms, opacity 0ms;
-}
-
-.btn:hover:not(:disabled) {
-  transform: translateY(-1.5px);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-press);
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.982);
+  transform: scale(0.985);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -76,28 +26,14 @@ html {
 
 .btn-secondary:hover:not(:disabled) {
   border-color: var(--color-text-secondary);
-  box-shadow: var(--shadow-control-hover);
-}
-
-.btn-subtle:hover:not(:disabled) {
-  box-shadow: 0 2px 8px rgb(15 23 42 / 0.06);
 }
 
 .btn-success:hover:not(:disabled) {
-  filter: brightness(1.06);
-  box-shadow: var(--shadow-success-hover);
+  filter: brightness(1.05);
 }
 
 .btn-danger:hover:not(:disabled) {
   box-shadow: var(--shadow-danger-hover);
-}
-
-.btn svg {
-  transition: transform 180ms var(--ease-spring);
-}
-
-.btn:hover:not(:disabled) svg {
-  transform: scale(1.08);
 }
 
 /* Text links and back links */

@@ -16,6 +16,11 @@ export function ReturnFeedbackDialog({ open, taskTitle, assigneeName, onClose, o
     }
   }, [open])
 
+  function handleClose() {
+    setError('')
+    onClose()
+  }
+
   async function handleSubmit(event) {
     event.preventDefault()
     if (!feedback.trim()) {
@@ -28,7 +33,15 @@ export function ReturnFeedbackDialog({ open, taskTitle, assigneeName, onClose, o
   }
 
   return (
-    <dialog ref={dialogRef} className="app-dialog" onCancel={onClose} aria-labelledby="return-dialog-title">
+    <dialog
+      ref={dialogRef}
+      className="app-dialog"
+      onCancel={handleClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) handleClose()
+      }}
+      aria-labelledby="return-dialog-title"
+    >
       <form className="dialog-form" onSubmit={handleSubmit}>
         <h2 id="return-dialog-title" className="dialog-title">Return with feedback</h2>
         <p className="dialog-body">
@@ -51,7 +64,7 @@ export function ReturnFeedbackDialog({ open, taskTitle, assigneeName, onClose, o
           {error ? <p className="field-error" role="alert">{error}</p> : null}
         </div>
         <div className="dialog-actions">
-          <Button variant="subtle" onClick={onClose}>Cancel</Button>
+          <Button variant="subtle" onClick={handleClose}>Cancel</Button>
           <Button type="submit">Return task</Button>
         </div>
       </form>
