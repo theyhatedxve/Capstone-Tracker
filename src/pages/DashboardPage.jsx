@@ -9,23 +9,26 @@ import { WorkspaceShell } from '../components/WorkspaceShell.jsx'
 import { readGitHubActivity } from '../data/github.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
 import { createTask, listTasks, taskAssignee } from '../data/tasks.js'
+import { getCachedWorkspace, setCachedWorkspace } from '../data/workspaceCache.js'
 import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
 
-const AVATAR_TONES = {
-  blue: '',
-  indigo: 'avatar-indigo',
-  green: 'avatar-green',
-  amber: 'avatar-amber',
+const AVATAR_TONES = { blue: '', indigo: 'avatar-indigo', green: 'avatar-green', amber: 'avatar-amber' }
+const EMPTY_GH = { status: 'not_connected', repository: '', activity: [] }
+const GH_BADGES = {
+  connected: ['done', 'Connected'],
+  sync_error: ['stale', 'Sync stale'],
+  access_lost: ['access_lost', 'Access lost'],
 }
 
 export function DashboardPage({ workspaceId }) {
   const { user, accessToken, displayName, navigate } = useSession()
-  const [workspace, setWorkspace] = useState(null)
-  const [members, setMembers] = useState([])
-  const [isLeader, setIsLeader] = useState(false)
-  const [tasks, setTasks] = useState([])
-  const [githubState, setGithubState] = useState({ status: 'not_connected', repository: '', activity: [] })
-  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const cached = getCachedWorkspace(workspaceId, user?.id)
+  const [workspace, setWorkspace] = useState(cached?.bundle?.workspace || null)
+  const [members, setMembers] = useState(cached?.bundle?.members || [])
+  const [isLeader, setIsLeader] = useState(Boolean(cached?.bundle?.isLeader))
+  const [tasks, setTasks] = useState(cached?.tasks || [])
+  const [githubState, setGithubState] = useState(cached?.githubState || EMPTY_GH)
+  const [loading, setLoading] = useState(isSupabaseConfigured && !cached?.bundle)
   const [feedback, setFeedback] = useState(null)
   const [newTaskOpen, setNewTaskOpen] = useState(false)
 
@@ -35,18 +38,18 @@ export function DashboardPage({ workspaceId }) {
     Promise.all([
       loadWorkspaceBundle({ workspaceId, userId: user?.id, accessToken }),
       listTasks({ workspaceId, accessToken }),
-      readGitHubActivity({ workspaceId, accessToken }).catch(() => ({
-        status: 'not_connected',
-        activity: [],
-      })),
+      readGitHubActivity({ workspaceId, accessToken }).catch(() => EMPTY_GH),
     ])
       .then(([bundle, taskRows, gh]) => {
         if (!active) return
+        const nextTasks = taskRows || []
+        const nextGh = gh || EMPTY_GH
+        setCachedWorkspace(workspaceId, user?.id, { bundle, tasks: nextTasks, githubState: nextGh })
         setWorkspace(bundle.workspace)
         setMembers(bundle.members)
         setIsLeader(bundle.isLeader)
-        setTasks(taskRows || [])
-        setGithubState(gh || { status: 'not_connected', activity: [] })
+        setTasks(nextTasks)
+        setGithubState(nextGh)
       })
       .catch((error) => {
         if (active) setFeedback({ tone: 'error', text: error.message })
@@ -90,7 +93,9 @@ export function DashboardPage({ workspaceId }) {
         accessToken,
       })
       const refreshed = await listTasks({ workspaceId, accessToken })
-      setTasks(refreshed || [])
+      const nextTasks = refreshed || []
+      setCachedWorkspace(workspaceId, user?.id, { tasks: nextTasks })
+      setTasks(nextTasks)
       setFeedback({ tone: 'success', text: `Task "${title}" created.` })
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
@@ -249,24 +254,8 @@ export function DashboardPage({ workspaceId }) {
           <section className="panel panel-padded" aria-label="GitHub activity summary">
             <div className="list-row-top">
               <h2 className="panel-title">GitHub activity</h2>
-              <StatusBadge
-                tone={
-                  githubState.status === 'connected'
-                    ? 'done'
-                    : githubState.status === 'sync_error'
-                      ? 'stale'
-                      : githubState.status === 'access_lost'
-                        ? 'access_lost'
-                        : 'todo'
-                }
-              >
-                {githubState.status === 'connected'
-                  ? 'Connected'
-                  : githubState.status === 'sync_error'
-                    ? 'Sync stale'
-                    : githubState.status === 'access_lost'
-                      ? 'Access lost'
-                      : 'Not connected'}
+              <StatusBadge tone={(GH_BADGES[githubState.status] || ['todo'])[0]}>
+                {(GH_BADGES[githubState.status] || [null, 'Not connected'])[1]}
               </StatusBadge>
             </div>
             <p className="panel-description">
