@@ -8,6 +8,17 @@ export function getSupabaseConfig() {
   return { url: SUPABASE_URL, key: SUPABASE_KEY, configured: isSupabaseConfigured }
 }
 
+let unauthorizedHandler = null
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler
+  return () => {
+    if (unauthorizedHandler === handler) {
+      unauthorizedHandler = null
+    }
+  }
+}
+
 export class ApiError extends Error {
   constructor(message, { status = 0, code = 'unknown_error' } = {}) {
     super(message)
@@ -62,6 +73,9 @@ export async function supabaseRequest(path, { method = 'GET', body, token } = {}
   }
 
   if (!response.ok) {
+    if (response.status === 401 && token && path !== '/auth/v1/logout' && unauthorizedHandler) {
+      unauthorizedHandler()
+    }
     const message =
       payload?.error_description ||
       payload?.msg ||

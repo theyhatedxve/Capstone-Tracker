@@ -3,10 +3,46 @@ import { isSupabaseConfigured, supabaseRequest } from './supabase.js'
 const SESSION_KEY = 'capstone_tracker_session'
 const PENDING_EMAIL_KEY = 'capstone_tracker_pending_email'
 
+function decodeJwtPayload(token) {
+  if (typeof token !== 'string') return null
+  const parts = token.split('.')
+  if (parts.length !== 3) return null
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
+    return JSON.parse(atob(padded))
+  } catch {
+    return null
+  }
+}
+
+export function getTokenExpiryMs(session) {
+  if (!session?.access_token) return null
+  const payload = decodeJwtPayload(session.access_token)
+  if (typeof payload?.exp === 'number' && Number.isFinite(payload.exp)) {
+    return payload.exp * 1000
+  }
+  if (typeof session.expires_at === 'number' && Number.isFinite(session.expires_at)) {
+    return session.expires_at * 1000
+  }
+  return null
+}
+
+export function isSessionExpired(session, now = Date.now()) {
+  if (!session?.access_token) return false
+  const expiryMs = getTokenExpiryMs(session)
+  return expiryMs !== null && expiryMs <= now
+}
+
 export function loadStoredSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY)
-    return raw ? JSON.parse(raw) : null
+    const session = raw ? JSON.parse(raw) : null
+    if (isSessionExpired(session)) {
+      saveSession(null)
+      return null
+    }
+    return session
   } catch {
     return null
   }
