@@ -14,7 +14,10 @@ import {
   syncGitHubRepository,
 } from '../data/github.js'
 import { isSupabaseConfigured } from '../data/supabase.js'
+import { getCachedWorkspace, setCachedWorkspace } from '../data/workspaceCache.js'
 import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
+
+const EMPTY_GH = { connected: false, status: 'not_connected', repository: '', last_synced_at: null, activity: [] }
 
 const STATUS_MESSAGES = {
   connected: { tone: 'success', text: 'Repository connected! First sync is pending.' },
@@ -43,19 +46,14 @@ function readInitialStatusNotice() {
 
 export function GitHubPage({ workspaceId }) {
   const { user, accessToken, displayName, navigate } = useSession()
-  const [workspace, setWorkspace] = useState(null)
-  const [members, setMembers] = useState([])
-  const [isLeader, setIsLeader] = useState(false)
-  const [activityState, setActivityState] = useState({
-    connected: false,
-    status: 'not_connected',
-    repository: '',
-    last_synced_at: null,
-    activity: [],
-  })
+  const cached = getCachedWorkspace(workspaceId, user?.id)
+  const [workspace, setWorkspace] = useState(cached?.bundle?.workspace || null)
+  const [members, setMembers] = useState(cached?.bundle?.members || [])
+  const [isLeader, setIsLeader] = useState(Boolean(cached?.bundle?.isLeader))
+  const [activityState, setActivityState] = useState(cached?.githubState || EMPTY_GH)
   const [memberFilter, setMemberFilter] = useState('')
   const [repoInput, setRepoInput] = useState('')
-  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [loading, setLoading] = useState(isSupabaseConfigured && !cached?.githubState)
   const [feedback, setFeedback] = useState(() => readInitialStatusNotice())
   const [busy, setBusy] = useState(false)
 
@@ -68,12 +66,12 @@ export function GitHubPage({ workspaceId }) {
         accessToken,
       }),
     ])
+    const nextGh = gh || EMPTY_GH
+    if (!selectedMemberId) setCachedWorkspace(workspaceId, user?.id, { bundle, githubState: nextGh })
     setWorkspace(bundle.workspace)
     setMembers(bundle.members)
     setIsLeader(bundle.isLeader)
-    setActivityState(
-      gh || { connected: false, status: 'not_connected', repository: '', last_synced_at: null, activity: [] },
-    )
+    setActivityState(nextGh)
   }
 
   useEffect(() => {

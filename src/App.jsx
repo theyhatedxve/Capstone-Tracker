@@ -17,11 +17,11 @@ import { TasksPage } from './pages/TasksPage.jsx'
 import { VerificationSentPage } from './pages/VerificationSentPage.jsx'
 import { WorkspacesPage } from './pages/WorkspacesPage.jsx'
 
-function RedirectToSignUp({ navigate }) {
+function RedirectToSignIn({ navigate }) {
   useEffect(() => {
-    navigate('/sign-up', { replace: true })
+    navigate('/sign-in', { replace: true })
   }, [navigate])
-  return <SignUpPage />
+  return <SignInPage />
 }
 
 function AppRoutes() {
@@ -36,14 +36,14 @@ function AppRoutes() {
   if (pathname === '/account') return isAuthenticated ? <AccountPage /> : <SignInPage />
   if (pathname === '/workspaces') {
     return isSupabaseConfigured && !isAuthenticated
-      ? <RedirectToSignUp navigate={navigate} />
+      ? <RedirectToSignIn navigate={navigate} />
       : <WorkspacesPage />
   }
 
   const wsRoute = parseWorkspaceRoute(pathname)
   if (wsRoute) {
     if (isSupabaseConfigured && !isAuthenticated) {
-      return <RedirectToSignUp navigate={navigate} />
+      return <RedirectToSignIn navigate={navigate} />
     }
     if (wsRoute.section === 'members') {
       return <MembersPage workspaceId={wsRoute.workspaceId} />

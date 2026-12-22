@@ -20,18 +20,21 @@ import {
   reviewTask,
   submitTaskReview,
 } from '../data/tasks.js'
+import { getCachedWorkspace, setCachedTaskDetail } from '../data/workspaceCache.js'
 import { formatShortDate, loadWorkspaceBundle } from '../data/workspaceData.js'
 
 export function TaskDetailPage({ workspaceId, taskId }) {
   const { user, accessToken, displayName, navigate } = useSession()
-  const [workspace, setWorkspace] = useState(null)
-  const [assignee, setAssignee] = useState(null)
-  const [isLeader, setIsLeader] = useState(false)
-  const [task, setTask] = useState(null)
-  const [timeline, setTimeline] = useState(null)
-  const [attachments, setAttachments] = useState([])
+  const cached = getCachedWorkspace(workspaceId, user?.id)
+  const cachedDetail = cached?.taskDetails?.[taskId]
+  const [workspace, setWorkspace] = useState(cached?.bundle?.workspace || null)
+  const [assignee, setAssignee] = useState(cachedDetail?.assignee || null)
+  const [isLeader, setIsLeader] = useState(Boolean(cached?.bundle?.isLeader))
+  const [task, setTask] = useState(cachedDetail?.task || null)
+  const [timeline, setTimeline] = useState(cachedDetail?.timeline || null)
+  const [attachments, setAttachments] = useState(cachedDetail?.attachments || [])
   const [proofFiles, setProofFiles] = useState([])
-  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const [loading, setLoading] = useState(isSupabaseConfigured && !cachedDetail)
   const [returnOpen, setReturnOpen] = useState(false)
   const [note, setNote] = useState('')
   const [blocker, setBlocker] = useState('')
@@ -55,11 +58,14 @@ export function TaskDetailPage({ workspaceId, taskId }) {
     if (taskRow?.former_assignee_name && taskRow.assignee_user_id) {
       memberMap[taskRow.assignee_user_id] = assignedMember
     }
+    const nextTimeline = { history: hist, memberMap }
+    const detail = { assignee: assignedMember, task: taskRow, timeline: nextTimeline, attachments: files }
+    setCachedTaskDetail(workspaceId, user?.id, taskId, detail, bundle)
     setWorkspace(bundle.workspace)
     setAssignee(assignedMember)
     setIsLeader(bundle.isLeader)
     setTask(taskRow)
-    setTimeline({ history: hist, memberMap })
+    setTimeline(nextTimeline)
     setAttachments(files)
   }
 

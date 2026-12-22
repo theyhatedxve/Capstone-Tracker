@@ -8,6 +8,7 @@ import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
 import { TopBar } from '../components/TopBar.jsx'
 import { isSupabaseConfigured } from '../data/supabase.js'
+import { getCachedUser, setCachedUser } from '../data/workspaceCache.js'
 import {
   claimInvitation,
   createWorkspace,
@@ -36,8 +37,11 @@ const PREVIEW_WORKSPACES = [
 
 export function WorkspacesPage() {
   const { accessToken, user, displayName, navigate } = useSession()
-  const [workspaces, setWorkspaces] = useState(isSupabaseConfigured ? [] : PREVIEW_WORKSPACES)
-  const [loading, setLoading] = useState(isSupabaseConfigured)
+  const cachedWorkspaces = isSupabaseConfigured ? getCachedUser(user?.id)?.workspaces : null
+  const [workspaces, setWorkspaces] = useState(
+    isSupabaseConfigured ? (cachedWorkspaces || []) : PREVIEW_WORKSPACES,
+  )
+  const [loading, setLoading] = useState(isSupabaseConfigured && !cachedWorkspaces)
   const [joinCode, setJoinCode] = useState('')
   const [workspaceName, setWorkspaceName] = useState('')
   const [feedback, setFeedback] = useState(null)
@@ -55,15 +59,15 @@ export function WorkspacesPage() {
     listWorkspaces(accessToken)
       .then((rows) => {
         if (!active) return
-        setWorkspaces(
-          rows.map((row) => ({
-            id: row.id,
-            name: row.name,
-            role: row.leader_user_id === user?.id ? 'leader' : 'teammate',
-            roleLabel: row.leader_user_id === user?.id ? 'Leader' : 'Teammate',
-            summary: 'Active workspace',
-          })),
-        )
+        const mapped = rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          role: row.leader_user_id === user?.id ? 'leader' : 'teammate',
+          roleLabel: row.leader_user_id === user?.id ? 'Leader' : 'Teammate',
+          summary: 'Active workspace',
+        }))
+        setCachedUser(user?.id, { workspaces: mapped })
+        setWorkspaces(mapped)
       })
       .catch((error) => {
         if (active) setFeedback({ tone: 'error', text: error.message })
@@ -134,7 +138,11 @@ export function WorkspacesPage() {
       if (isSupabaseConfigured) {
         await deleteWorkspace({ workspaceId: workspace.id, accessToken })
       }
-      setWorkspaces((prev) => prev.filter((item) => item.id !== workspace.id))
+      setWorkspaces((prev) => {
+        const next = prev.filter((item) => item.id !== workspace.id)
+        setCachedUser(user?.id, { workspaces: next })
+        return next
+      })
       setFeedback({
         tone: 'info',
         text: `Workspace "${workspace.name}" deleted. You can create a new workspace now.`,
