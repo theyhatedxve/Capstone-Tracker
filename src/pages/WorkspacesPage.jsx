@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { AppFooter } from '../components/AppFooter.jsx'
 import { Button } from '../components/Button.jsx'
+import { ConfirmDialog } from '../components/ConfirmDialog.jsx'
 import { SkeletonListRows } from '../components/LoadingSkeleton.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
@@ -41,6 +42,7 @@ export function WorkspacesPage() {
   const [workspaceName, setWorkspaceName] = useState('')
   const [feedback, setFeedback] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [workspaceToDelete, setWorkspaceToDelete] = useState(null)
 
   const ownedCount = workspaces.filter((workspace) => workspace.role === 'leader').length
   const atWorkspaceLimit = ownedCount >= MAX_OWNED_WORKSPACES
@@ -123,12 +125,9 @@ export function WorkspacesPage() {
     }
   }
 
-  async function handleDelete(workspace) {
-    const confirmed = window.confirm(
-      `Delete "${workspace.name}"? This permanently removes its tasks, updates, invitations, and GitHub connection.`,
-    )
-    if (!confirmed) return
-
+  async function confirmDeleteWorkspace() {
+    const workspace = workspaceToDelete
+    if (!workspace) return
     setBusy(true)
     setFeedback(null)
     try {
@@ -140,6 +139,7 @@ export function WorkspacesPage() {
         tone: 'info',
         text: `Workspace "${workspace.name}" deleted. You can create a new workspace now.`,
       })
+      setWorkspaceToDelete(null)
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
     } finally {
@@ -206,7 +206,7 @@ export function WorkspacesPage() {
                     {workspace.role === 'leader' ? (
                       <Button
                         variant="danger"
-                        onClick={() => handleDelete(workspace)}
+                        onClick={() => setWorkspaceToDelete(workspace)}
                         disabled={busy}
                       >
                         Delete
@@ -276,6 +276,15 @@ export function WorkspacesPage() {
           </div>
         </div>
       </main>
+      <ConfirmDialog
+        open={Boolean(workspaceToDelete)}
+        title="Delete workspace"
+        body={`Delete "${workspaceToDelete?.name || ''}"? This permanently removes its tasks, updates, invitations, and GitHub connection.`}
+        confirmLabel="Delete workspace"
+        busy={busy}
+        onConfirm={confirmDeleteWorkspace}
+        onClose={() => setWorkspaceToDelete(null)}
+      />
       <AppFooter />
     </div>
   )

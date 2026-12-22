@@ -232,7 +232,7 @@ export function TaskDetailPage({ workspaceId, taskId }) {
             <div className="dash-stack">
               <section className="panel panel-padded">
                 <h2 className="panel-title">Task description</h2>
-                <p className="panel-description" style={{ color: 'var(--color-text-body-muted)', lineHeight: '23px' }}>
+                <p className="panel-description body-copy-muted">
                   {task.description || 'No description provided.'}
                 </p>
                 <p className="field-helper">

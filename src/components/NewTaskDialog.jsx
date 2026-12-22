@@ -20,6 +20,11 @@ export function NewTaskDialog({ open, members, onClose, onCreate }) {
     }
   }, [open])
 
+  function handleClose() {
+    setError('')
+    onClose()
+  }
+
   function handleSubmit(event) {
     event.preventDefault()
     if (!title.trim()) {
@@ -34,7 +39,15 @@ export function NewTaskDialog({ open, members, onClose, onCreate }) {
   }
 
   return (
-    <dialog ref={dialogRef} className="app-dialog" onCancel={onClose} aria-labelledby="new-task-title">
+    <dialog
+      ref={dialogRef}
+      className="app-dialog"
+      onCancel={handleClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) handleClose()
+      }}
+      aria-labelledby="new-task-title"
+    >
       <form className="dialog-form" onSubmit={handleSubmit}>
         <h2 id="new-task-title" className="dialog-title">New task</h2>
         <InputField
@@ -80,7 +93,7 @@ export function NewTaskDialog({ open, members, onClose, onCreate }) {
           onChange={(e) => setDueOn(e.target.value)}
         />
         <div className="dialog-actions">
-          <Button variant="subtle" onClick={onClose}>Cancel</Button>
+          <Button variant="subtle" onClick={handleClose}>Cancel</Button>
           <Button type="submit">Create task</Button>
         </div>
       </form>

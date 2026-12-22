@@ -249,7 +249,7 @@ export function AccountPage() {
             </section>
 
             <section className="panel account-signout-card" aria-label="Session">
-              <div className="workspace-meta" style={{ gap: 2 }}>
+              <div className="row-meta-stack">
                 <h2 className="panel-title">Sign out</h2>
                 <p className="panel-description">End your current session on this browser.</p>
               </div>

@@ -51,7 +51,7 @@ export function JoinPage() {
       />
 
       {error ? (
-        <div style={{ maxWidth: 440, width: '100%' }}>
+        <div className="join-card-wrap">
           <NoticeBanner tone="error">{error}</NoticeBanner>
         </div>
       ) : null}
@@ -69,7 +69,7 @@ export function JoinPage() {
             updates, and link your GitHub identity.
           </p>
           <div className="join-meta-box">
-            <p className="workspace-summary" style={{ color: 'var(--color-text)', fontWeight: 500 }}>
+            <p className="workspace-summary join-summary-strong">
               Leader: {PREVIEW_WORKSPACE.leaderName}
             </p>
             <p className="field-helper">Invite expires {PREVIEW_WORKSPACE.inviteExpires}</p>

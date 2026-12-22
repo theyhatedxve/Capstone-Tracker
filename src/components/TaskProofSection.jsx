@@ -135,8 +135,8 @@ export function TaskProofSection({
       ) : (
         attachments.map((file) => (
           <div key={file.id} className="list-row list-row-inline">
-            <div className="workspace-meta" style={{ gap: 2, minWidth: 0 }}>
-              <span className="workspace-name" style={{ fontSize: 14, wordBreak: 'break-word' }}>
+            <div className="row-meta-stack">
+              <span className="row-title" style={{ wordBreak: 'break-word' }}>
                 {file.file_name}
               </span>
               <span className="field-helper tabular-nums">
@@ -172,7 +172,7 @@ export function TaskProofSection({
           <img
             src={preview.url}
             alt={preview.name}
-            style={{ width: '100%', maxHeight: 420, objectFit: 'contain', borderRadius: 8, marginTop: 8 }}
+            className="proof-image-preview"
           />
         </div>
       ) : null}

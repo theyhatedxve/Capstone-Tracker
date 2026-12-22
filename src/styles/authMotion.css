@@ -1,185 +1,24 @@
-/* Looping ambient background animations for Sign In and auth screens */
+/* Quiet, grounded styling for Sign In and auth screens */
 
-.auth-split-brand,
-.auth-split-form,
-.auth-centered {
+.auth-split-brand {
   position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.auth-split-brand > *,
-.auth-split-form > *,
-.auth-centered > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* Left hero section: drifting dot grid + soft ambient blue wash */
-.auth-split-brand::before {
-  content: '';
-  position: absolute;
-  inset: -48px;
-  z-index: 0;
-  pointer-events: none;
-  background-image: radial-gradient(rgb(100 116 139 / 0.22) 1px, transparent 1px);
-  background-size: 28px 28px;
-  mask-image: radial-gradient(ellipse 85% 80% at 35% 45%, #000 35%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 85% 80% at 35% 45%, #000 35%, transparent 100%);
-  animation: authGridDrift 24s linear infinite;
-}
-
-.auth-split-brand::after {
-  content: '';
-  position: absolute;
-  inset: -25%;
-  z-index: 0;
-  pointer-events: none;
   background:
-    radial-gradient(circle at 22% 28%, rgb(29 78 216 / 0.1) 0%, transparent 46%),
-    radial-gradient(circle at 78% 76%, rgb(59 130 246 / 0.09) 0%, transparent 48%),
-    radial-gradient(circle at 60% 18%, rgb(99 102 241 / 0.07) 0%, transparent 40%);
-  animation: authHeroWash 18s ease-in-out infinite alternate;
+    radial-gradient(ellipse 90% 60% at 15% 10%, rgb(29 78 216 / 0.05), transparent 65%),
+    var(--color-surface);
 }
 
-/* Right form background & centered auth screens: drifting blueprint grid + ambient orbs */
-.auth-split-form::before,
-.auth-centered::before {
-  content: '';
-  position: absolute;
-  inset: -60px;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(to right, rgb(148 163 184 / 0.14) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(148 163 184 / 0.14) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(circle at 50% 50%, #000 20%, transparent 78%);
-  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 20%, transparent 78%);
-  animation: authBlueprintDrift 28s linear infinite;
-}
-
-.auth-split-form::after,
-.auth-centered::after {
-  content: '';
-  position: absolute;
-  inset: -30%;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 30% 28%, rgb(29 78 216 / 0.16) 0%, transparent 38%),
-    radial-gradient(circle at 72% 68%, rgb(37 99 235 / 0.14) 0%, transparent 42%),
-    radial-gradient(circle at 58% 22%, rgb(99 102 241 / 0.12) 0%, transparent 34%),
-    radial-gradient(circle at 24% 78%, rgb(14 165 233 / 0.11) 0%, transparent 36%);
-  animation: authFormOrbs 16s ease-in-out infinite alternate;
-}
-
-/* Crisp elevated Sign In card over the looping background */
 .auth-split-form .auth-card,
 .auth-centered .auth-card {
   box-shadow:
-    0 20px 50px rgb(15 23 42 / 0.08),
-    0 4px 12px rgb(29 78 216 / 0.05);
-  border-color: rgb(203 213 225 / 0.9);
+    0 12px 32px rgb(15 23 42 / 0.06),
+    0 2px 6px rgb(15 23 42 / 0.03);
+  border-color: var(--color-border);
 }
 
-/* Subtle authored hero copy entrance */
-.auth-brand-title {
-  animation: authFadeUp 520ms var(--ease-out) both;
-}
-
-.auth-brand-lead {
-  animation: authFadeUp 560ms var(--ease-out) 80ms both;
-}
-
-.auth-feature-item {
-  animation: authFadeUp 520ms var(--ease-out) both;
-}
-
-.auth-feature-item:nth-child(1) {
-  animation-delay: 150ms;
-}
-
-.auth-feature-item:nth-child(2) {
-  animation-delay: 220ms;
-}
-
-.auth-feature-item:nth-child(3) {
-  animation-delay: 290ms;
-}
-
-/* Gentle icon pulse on feature checkmarks on hover */
 .auth-feature-item svg {
-  transition: transform 220ms var(--ease-spring);
+  transition: transform var(--transition-fast);
 }
 
 .auth-feature-item:hover svg {
-  transform: scale(1.16);
-}
-
-@keyframes authGridDrift {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(28px, 28px, 0);
-  }
-}
-
-@keyframes authBlueprintDrift {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(-48px, 48px, 0);
-  }
-}
-
-@keyframes authHeroWash {
-  0% {
-    transform: translate3d(-3%, -2%, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(3%, 2%, 0) scale(1.06);
-  }
-  100% {
-    transform: translate3d(-1%, 4%, 0) scale(1.02);
-  }
-}
-
-@keyframes authFormOrbs {
-  0% {
-    transform: translate3d(-4%, -3%, 0) rotate(0deg) scale(1);
-  }
-  50% {
-    transform: translate3d(4%, 2%, 0) rotate(3deg) scale(1.08);
-  }
-  100% {
-    transform: translate3d(-2%, 4%, 0) rotate(-2deg) scale(1.03);
-  }
-}
-
-@keyframes authFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-split-brand::before,
-  .auth-split-brand::after,
-  .auth-split-form::before,
-  .auth-split-form::after,
-  .auth-centered::before,
-  .auth-centered::after,
-  .auth-brand-title,
-  .auth-brand-lead,
-  .auth-feature-item {
-    animation: none !important;
-  }
+  transform: scale(1.08);
 }

@@ -22,6 +22,7 @@ body {
   background: var(--color-canvas);
   color: var(--color-text);
   caret-color: var(--color-action);
+  accent-color: var(--color-action);
 }
 
 #root {

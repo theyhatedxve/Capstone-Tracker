@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSession } from '../app/useSession.js'
 import { Button } from '../components/Button.jsx'
+import { ConfirmDialog } from '../components/ConfirmDialog.jsx'
 import { SkeletonListRows } from '../components/LoadingSkeleton.jsx'
 import { NoticeBanner } from '../components/NoticeBanner.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
@@ -26,6 +27,7 @@ export function MembersPage({ workspaceId }) {
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [feedback, setFeedback] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [confirmState, setConfirmState] = useState(null)
 
   useEffect(() => {
     if (!isSupabaseConfigured || !accessToken) return
@@ -101,33 +103,29 @@ export function MembersPage({ workspaceId }) {
     }
   }
 
-  async function handleLeaveWorkspace() {
-    const confirmed = window.confirm(
-      `Leave "${workspace?.name || 'this workspace'}"? You will lose access. Your name stays on past work. The leader can continue unfinished tasks.`,
-    )
-    if (!confirmed) return
-    setBusy(true)
-    setFeedback(null)
-    try {
-      await leaveWorkspace({ workspaceId, accessToken })
-      navigate('/workspaces', { replace: true })
-    } catch (error) {
-      setFeedback({ tone: 'error', text: error.message })
-      setBusy(false)
+  async function handleConfirmAction() {
+    if (!confirmState) return
+    if (confirmState.type === 'leave') {
+      setBusy(true)
+      setFeedback(null)
+      try {
+        await leaveWorkspace({ workspaceId, accessToken })
+        navigate('/workspaces', { replace: true })
+      } catch (error) {
+        setFeedback({ tone: 'error', text: error.message })
+        setBusy(false)
+        setConfirmState(null)
+      }
+      return
     }
-  }
-
-  async function handleRemoveMember(member) {
-    const confirmed = window.confirm(
-      `Remove ${member.name} from "${workspace?.name || 'this workspace'}"? They will lose access. Their name stays on past work. You can continue unfinished tasks.`,
-    )
-    if (!confirmed) return
+    const { member } = confirmState
     setBusy(true)
     setFeedback(null)
     try {
       await removeWorkspaceMember({ workspaceId, memberUserId: member.id, accessToken })
       setMembers((prev) => prev.filter((item) => item.id !== member.id))
       setFeedback({ tone: 'info', text: `${member.name} was removed from this workspace.` })
+      setConfirmState(null)
     } catch (error) {
       setFeedback({ tone: 'error', text: error.message })
     } finally {
@@ -154,7 +152,11 @@ export function MembersPage({ workspaceId }) {
             {inviteActive ? 'Replace invite' : 'Generate invite'}
           </Button>
         ) : !loading && workspace ? (
-          <Button variant="danger" onClick={handleLeaveWorkspace} disabled={busy}>
+          <Button
+            variant="danger"
+            onClick={() => setConfirmState({ type: 'leave' })}
+            disabled={busy}
+          >
             Leave workspace
           </Button>
         ) : null}
@@ -175,11 +177,11 @@ export function MembersPage({ workspaceId }) {
           ) : (
             members.map((member) => (
               <div key={member.id} className="list-row list-row-inline">
-                <div className="assignee-cell" style={{ gap: 12 }}>
+                <div className="assignee-cell assignee-cell-lg">
                   <span className="avatar" aria-hidden="true">{member.initials}</span>
-                  <div className="workspace-meta" style={{ gap: 2 }}>
-                    <div className="workspace-title-row" style={{ gap: 8 }}>
-                      <span className="workspace-name" style={{ fontSize: 15 }}>{member.name}</span>
+                  <div className="row-meta-stack">
+                    <div className="workspace-title-row row-title-wrap">
+                      <span className="row-title-md">{member.name}</span>
                       <StatusBadge tone={member.role}>
                         {member.role === 'leader' ? 'Leader' : 'Teammate'}
                       </StatusBadge>
@@ -191,7 +193,7 @@ export function MembersPage({ workspaceId }) {
                   <Button
                     variant="danger"
                     disabled={busy}
-                    onClick={() => handleRemoveMember(member)}
+                    onClick={() => setConfirmState({ type: 'remove', member })}
                   >
                     Remove
                   </Button>
@@ -217,7 +219,7 @@ export function MembersPage({ workspaceId }) {
             {issuedCode ? (
               <>
                 <div className="field">
-                  <span className="field-label" style={{ fontSize: 13 }}>Invite link</span>
+                  <span className="field-label field-label-sm">Invite link</span>
                   <div className="inline-form-row">
                     <span className="invite-readonly" title={inviteLink}>{inviteLink}</span>
                     <Button variant="secondary" onClick={() => copyText(inviteLink, 'Invite link')}>
@@ -226,7 +228,7 @@ export function MembersPage({ workspaceId }) {
                   </div>
                 </div>
                 <div className="field">
-                  <span className="field-label" style={{ fontSize: 13 }}>Join code</span>
+                  <span className="field-label field-label-sm">Join code</span>
                   <div className="inline-form-row">
                     <span className="invite-readonly invite-code-value">{issuedCode}</span>
                     <Button variant="secondary" onClick={() => copyText(issuedCode, 'Join code')}>
@@ -255,6 +257,19 @@ export function MembersPage({ workspaceId }) {
           </section>
         ) : null}
       </div>
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.type === 'leave' ? 'Leave workspace' : 'Remove member'}
+        body={
+          confirmState?.type === 'leave'
+            ? `Leave "${workspace?.name || 'this workspace'}"? You will lose access. Your name stays on past work. The leader can continue unfinished tasks.`
+            : `Remove ${confirmState?.member?.name || 'this member'} from "${workspace?.name || 'this workspace'}"? They will lose access. Their name stays on past work. You can continue unfinished tasks.`
+        }
+        confirmLabel={confirmState?.type === 'leave' ? 'Leave workspace' : 'Remove member'}
+        busy={busy}
+        onConfirm={handleConfirmAction}
+        onClose={() => setConfirmState(null)}
+      />
     </WorkspaceShell>
   )
 }

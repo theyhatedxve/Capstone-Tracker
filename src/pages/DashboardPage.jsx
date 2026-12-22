@@ -231,13 +231,13 @@ export function DashboardPage({ workspaceId }) {
               <div className="list-row"><p className="panel-description">No members loaded yet.</p></div>
             ) : (
               members.map((member) => (
-                <div key={member.id} className="list-row list-row-inline" style={{ padding: '12px 20px' }}>
-                  <div className="assignee-cell" style={{ gap: 12 }}>
+                <div key={member.id} className="list-row list-row-inline list-row-compact">
+                  <div className="assignee-cell assignee-cell-lg">
                     <span className={`avatar ${AVATAR_TONES[member.tone] || ''}`} aria-hidden="true">
                       {member.initials}
                     </span>
-                    <div className="workspace-meta" style={{ gap: 2 }}>
-                      <span className="workspace-name" style={{ fontSize: 14 }}>{member.name}</span>
+                    <div className="row-meta-stack">
+                      <span className="row-title">{member.name}</span>
                       <span className="field-helper">{memberSummary(member)}</span>
                     </div>
                   </div>

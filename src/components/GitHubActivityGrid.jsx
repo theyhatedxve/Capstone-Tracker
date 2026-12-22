@@ -18,7 +18,7 @@ export function GitHubActivityGrid({ activity }) {
           prs.map((pr) => (
             <div key={pr.external_id} className="list-row">
               <div className="list-row-top">
-                <span className="workspace-name" style={{ fontSize: 14 }}>{pr.title || `PR #${pr.external_id}`}</span>
+                <span className="row-title">{pr.title || `PR #${pr.external_id}`}</span>
                 <StatusBadge tone={pr.state === 'merged' ? 'done' : pr.state === 'open' ? 'in_progress' : 'todo'}>
                   {pr.state || 'Synced'}
                 </StatusBadge>
@@ -39,8 +39,8 @@ export function GitHubActivityGrid({ activity }) {
         ) : (
           commits.map((commit) => (
             <div key={commit.external_id} className="list-row list-row-inline">
-              <div className="workspace-meta" style={{ gap: 4 }}>
-                <span className="workspace-name" style={{ fontSize: 14 }}>{commit.title || 'Commit'}</span>
+              <div className="row-meta-stack">
+                <span className="row-title">{commit.title || 'Commit'}</span>
                 <span className="field-helper">@{commit.github_login} · {formatShortDate(commit.occurred_at)}</span>
               </div>
               <span className="sha-pill">{String(commit.external_id).slice(0, 7)}</span>

@@ -95,6 +95,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   overflow: hidden;
+  container-type: inline-size;
 }
 
 .panel-padded {
@@ -180,6 +181,86 @@
   gap: var(--space-4);
   padding: var(--space-3) 0;
   border-top: 1px solid var(--color-border-subtle);
+}
+
+/* Shared semantic row & section helpers (replaces inline style overrides) */
+.row-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--color-text);
+}
+
+.row-title-md {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--color-text);
+}
+
+.row-meta-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.assignee-cell-lg {
+  gap: var(--space-3);
+}
+
+.row-title-wrap {
+  gap: var(--space-2);
+}
+
+.list-row-compact {
+  padding: 12px 20px;
+}
+
+.danger-panel {
+  border-color: var(--color-error-border);
+}
+
+.danger-panel-title {
+  color: var(--color-error-text);
+}
+
+.field-label-sm {
+  font-size: 13px;
+}
+
+.body-copy-muted {
+  color: var(--color-text-body-muted);
+  line-height: 23px;
+}
+
+.timeline-note {
+  color: var(--color-text-body-muted);
+}
+
+.proof-image-preview {
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: var(--radius-control);
+  margin-top: var(--space-2);
+}
+
+.join-card-wrap {
+  max-width: 440px;
+  width: 100%;
+}
+
+.join-summary-strong {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+@container (max-width: 380px) {
+  .list-row-inline {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 @media (max-width: 1024px) {
