@@ -15,7 +15,7 @@ const FEATURES = [
 ]
 
 export function SignInPage() {
-  const { pendingInvite, navigate, setSession } = useSession()
+  const { pendingInvite, sessionExpired, navigate, setSession } = useSession()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
@@ -89,6 +89,12 @@ export function SignInPage() {
               Access your capstone workspace and review queue.
             </p>
           </div>
+
+          {sessionExpired ? (
+            <NoticeBanner tone="attention">
+              Your session expired. Sign in again to continue.
+            </NoticeBanner>
+          ) : null}
 
           {pendingInvite ? (
             <NoticeBanner tone="info">

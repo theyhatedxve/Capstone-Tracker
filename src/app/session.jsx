@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   getDisplayName,
+  getTokenExpiryMs,
+  isSessionExpired,
   loadPendingEmail,
   loadStoredSession,
   savePendingEmail,
   saveSession,
   signOutSession,
 } from '../data/auth.js'
+import { setUnauthorizedHandler } from '../data/supabase.js'
 import { getCurrentPath, getInviteFromHash, navigateTo } from './router.js'
 import { SessionContext } from './useSession.js'
 
 const PENDING_INVITE_KEY = 'capstone_tracker_pending_invite'
+const MAX_TIMEOUT_MS = 2_147_483_647
 
 function readInitialInvite() {
   const fromHash = getInviteFromHash()
@@ -23,9 +27,54 @@ function readInitialInvite() {
 
 export function SessionProvider({ children }) {
   const [session, setSessionState] = useState(() => loadStoredSession())
+  const [sessionExpired, setSessionExpired] = useState(false)
   const [pendingEmail, setPendingEmailState] = useState(() => loadPendingEmail())
   const [pendingInvite, setPendingInviteState] = useState(() => readInitialInvite())
   const [pathname, setPathname] = useState(() => getCurrentPath())
+
+  const expireSession = useCallback(() => {
+    saveSession(null)
+    setSessionState(null)
+    setSessionExpired(true)
+    navigateTo('/sign-in', { replace: true })
+  }, [])
+
+  useEffect(() => {
+    return setUnauthorizedHandler(() => {
+      if (session?.access_token) {
+        expireSession()
+      }
+    })
+  }, [session?.access_token, expireSession])
+
+  useEffect(() => {
+    if (!session?.access_token) return undefined
+    const expiryMs = getTokenExpiryMs(session)
+    if (expiryMs === null) return undefined
+
+    let timerId = null
+    function scheduleCheck() {
+      const remainingMs = expiryMs - Date.now()
+      if (remainingMs <= 0) {
+        expireSession()
+        return
+      }
+      timerId = window.setTimeout(scheduleCheck, Math.min(remainingMs, MAX_TIMEOUT_MS))
+    }
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'visible' && isSessionExpired(session)) {
+        expireSession()
+      }
+    }
+
+    scheduleCheck()
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [session, expireSession])
 
   useEffect(() => {
     function handlePopState() {
@@ -43,6 +92,9 @@ export function SessionProvider({ children }) {
   function setSession(nextSession) {
     saveSession(nextSession)
     setSessionState(nextSession)
+    if (nextSession) {
+      setSessionExpired(false)
+    }
   }
 
   function setPendingEmail(email) {
@@ -58,6 +110,7 @@ export function SessionProvider({ children }) {
   async function signOut() {
     await signOutSession(session?.access_token)
     setSessionState(null)
+    setSessionExpired(false)
     navigateTo('/sign-in', { replace: true })
   }
 
@@ -67,6 +120,7 @@ export function SessionProvider({ children }) {
     accessToken: session?.access_token || '',
     displayName: getDisplayName(session),
     isAuthenticated: Boolean(session?.access_token),
+    sessionExpired,
     pendingEmail,
     pendingInvite,
     pathname,
